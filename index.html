@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head> 
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de PresiÃ³n Arterial</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <script src="libs/chart.umd.min.js"></script>
+    <script src="libs/jspdf.umd.min.js"></script>
+    <script src="libs/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+</head>
+<body>
+    <div class="pagina-contenedor">
+        <!-- ENCABEZADO -->
+        <header class="encabezado-principal">
+            <div class="fila-superior">
+                <div class="logo-titulo">
+                    <img src="assets/images/Zepga-logo.jpeg" alt="Logo Zepga" class="logo-zepga">
+                    <h1>CONTROL DE PRESIÓN ARTERIAL</h1>
+                </div>
+                <div class="fecha-hoy" id="fechaHoy"></div>
+            </div>
+            
+            <div class="fila-paciente">
+                <label>Paciente:</label>
+                <input type="text" id="entradaPaciente" class="campo-paciente" maxlength="100">
+            </div>
+
+            <div class="fila-doctor">
+                <label>Doctor:</label>
+                <input type="text" id="entradaDoctor" class="campo-doctor" maxlength="100">
+                <button type="button" id="btnActualizarDatos" class="boton-pequeno">Actualizar</button>
+            </div>
+        </header>
+
+        <!-- SECCIÓN CAPTURA DE DATOS -->
+        <section class="seccion">
+            <h2 class="subtitulo-seccion">Captura de Datos</h2>
+            
+            <form id="formRegistro" class="formulario-lineal">
+                <div class="fila-form-horizontal">
+                    <div class="campo-grupo">
+                        <label>Fecha captura</label>
+                        <input type="date" id="fecha" required>
+                    </div>
+                    <div class="campo-grupo">
+                        <label>Turno</label>
+                        <select id="turno" required>
+                            <option value="">Seleccionar</option>
+                            <option value="Manana">Mañana</option>
+                            <option value="Tarde">Tarde</option>
+                            <option value="Noche">Noche</option>
+                        </select>
+                    </div>
+                    <div class="campo-grupo">
+                        <label>Sistólica (60 - 250)</label>
+                        <input type="number" id="sistolica" min="60" max="250" required>
+                    </div>
+                    <div class="campo-grupo">
+                        <label>Diastólica (30 - 150)</label>
+                        <input type="number" id="diastolica" min="30" max="150" required>
+                    </div>
+                    <div class="campo-grupo">
+                        <label>Pulso (30 - 220)</label>
+                        <input type="number" id="pulso" min="30" max="220" required>
+                    </div>
+                </div>
+
+                <!-- FILA: ACCIONES | REPORTE -->
+                <div class="fila-acciones-reporte">
+                    <div class="columna-acciones">
+                        <h4>ACCIONES</h4>
+                        <button type="submit" class="boton principal">Guardar</button>
+                        <button type="button" id="btnCancelar" class="boton">Cancelar</button>
+                    </div>
+
+                    <div class="columna-reporte">
+                        <h4>REPORTE</h4>
+                        <div class="fila-reporte-controles">
+                            <label>Mes:</label>
+                            <select id="reporteMes">
+                                <option value="1">Enero</option>
+                                <option value="2">Febrero</option>
+                                <option value="3">Marzo</option>
+                                <option value="4">Abril</option>
+                                <option value="5">Mayo</option>
+                                <option value="6">Junio</option>
+                                <option value="7">Julio</option>
+                                <option value="8">Agosto</option>
+                                <option value="9">Septiembre</option>
+                                <option value="10">Octubre</option>
+                                <option value="11">Noviembre</option>
+                                <option value="12" selected>Diciembre</option>
+                            </select>
+                            <label>Año:</label>
+                            <input type="number" id="reporteAnio" value="2026" min="2020" max="2030">
+                            <button type="button" id="btnGenerarPDF" class="boton principal">Emitir</button>
+                        </div>
+                    </div>
+                </div>
+
+            </form>
+        </section>
+
+        <!-- SECCIÓN DASHBOARD -->
+        <section class="seccion">
+            <h2 class="subtitulo-seccion">Dashboard - Gráficos (Semana Actual)</h2>
+            <div class="graficos-fila-horizontal">
+                <div class="bloque-grafico">
+                    <h3 class="titulo-grafico">Presión Arterial (Máximos Diarios)</h3>
+                    <div class="area-canvas">
+                        <canvas id="graficoPresion"></canvas>
+                    </div>
+                </div>
+                <div class="bloque-grafico">
+                    <h3 class="titulo-grafico">Pulsaciones (Máximos Diarios)</h3>
+                    <div class="area-canvas">
+                        <canvas id="graficoPulso"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN ESTADÍSTICAS -->
+        <section class="seccion">
+            <h2 class="subtitulo-seccion">Estadísticas de la Semana</h2>
+            <div class="cuadro-estadisticas">
+                <div><span>Promedio Sistólica:</span> <strong id="promSis">0</strong></div>
+                <div><span>Promedio Diastólica:</span> <strong id="promDia">0</strong></div>
+                <div><span>Promedio Pulso:</span> <strong id="promPul">0</strong></div>
+                <div><span>Máximo Sistólica:</span> <strong id="maxSis">0</strong></div>
+                <div><span>Máximo Diastólica:</span> <strong id="maxDia">0</strong></div>
+                <div><span>Máximo Pulso:</span> <strong id="maxPul">0</strong></div>
+                <div><span>Mínimo Sistólica:</span> <strong id="minSis">0</strong></div>
+                <div><span>Mínimo Diastólica:</span> <strong id="minDia">0</strong></div>
+                <div><span>Mínimo Pulso:</span> <strong id="minPul">0</strong></div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN CONSULTA DE REGISTROS -->
+        <section class="seccion">
+            <h2 class="subtitulo-seccion">Consulta de Registros</h2>
+            <div class="contenedor-tabla">
+                <table id="tablaRegistros">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Turno</th>
+                            <th>Sistólica</th>
+                            <th>Diastólica</th>
+                            <th>Pulso</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cuerpoTabla"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- SCRIPT PARA MOSTRAR LA FECHA -->
+    <script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const hoy = new Date();
+        const opciones = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        const fechaFormateada = hoy.toLocaleDateString('es-MX', opciones);
+        const el = document.getElementById('fechaHoy');
+        if (el) {
+            el.textContent = fechaFormateada;
+        }
+    });
+    </script>
+
+    <div class="importar-json">
+        <label>Cargar respaldo:</label>
+        <input type="file" id="archivoJson" accept=".json">
+        <button type="button" id="btnImportar">Cargar</button>
+    </div>
+
+    <script src="app/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "sistolica": {
+    "alto": 130,
+    "bajo": 100
+  },
+  "diastolica": {
+    "alto": 90,
+    "bajo": 70
+  },
+  "pulsaciones": {
+    "alto": 100,
+    "bajo": 60
+  }
+}

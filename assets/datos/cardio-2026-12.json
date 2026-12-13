@@ -1,0 +1,79 @@
+[
+  {
+    "fecha": "2026-12-11",
+    "turno": "Tarde",
+    "sistolica": "120",
+    "diastolica": "80",
+    "pulso": "80"
+  },
+  {
+    "fecha": "2026-12-11",
+    "turno": "Manana",
+    "sistolica": "150",
+    "diastolica": "90",
+    "pulso": "75"
+  },
+  {
+    "fecha": "2026-12-11",
+    "turno": "Noche",
+    "sistolica": "110",
+    "diastolica": "55",
+    "pulso": "50"
+  },
+  {
+    "fecha": "2026-12-10",
+    "turno": "Manana",
+    "sistolica": "117",
+    "diastolica": "77",
+    "pulso": "64"
+  },
+  {
+    "fecha": "2026-12-09",
+    "turno": "Noche",
+    "sistolica": "180",
+    "diastolica": "100",
+    "pulso": "120"
+  },
+  {
+    "fecha": "2026-12-09",
+    "turno": "Manana",
+    "sistolica": "110",
+    "diastolica": "69",
+    "pulso": "81"
+  },
+  {
+    "fecha": "2026-12-08",
+    "turno": "Manana",
+    "sistolica": "120",
+    "diastolica": "80",
+    "pulso": "60"
+  },
+  {
+    "fecha": "2026-12-04",
+    "turno": "Noche",
+    "sistolica": "130",
+    "diastolica": "100",
+    "pulso": "80"
+  },
+  {
+    "fecha": "2026-12-13",
+    "turno": "Manana",
+    "sistolica": "60",
+    "diastolica": "30",
+    "pulso": "35"
+  },
+  {
+    "fecha": "2026-12-07",
+    "turno": "Manana",
+    "sistolica": "110",
+    "diastolica": "70",
+    "pulso": "60"
+  },
+  {
+    "fecha": "2026-12-07",
+    "turno": "Tarde",
+    "sistolica": "100",
+    "diastolica": "80",
+    "pulso": "120"
+  }
+]
