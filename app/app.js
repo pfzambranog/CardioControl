@@ -36,7 +36,10 @@ const FIREBASE_CONFIGURACION = {
   appId: "1:612909093933:web:847c2e410dca1a61a654a4"
 };
 
-const CORREOS_AUTORIZADOS = ["pfzambrano@gmail.com"];
+const CORREOS_AUTORIZADOS = [
+    "pfzambrano@gmail.com",
+    "olgaedelcarmengarcia@gmail.com"
+];
 
 try {
    const app = firebase.initializeApp(FIREBASE_CONFIGURACION);

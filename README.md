@@ -15,8 +15,10 @@ Firestore almacenan los datos compartidos.
    firebase deploy --only firestore:rules --project cardioolguita
    ```
 
-4. En `app/app.js` y `firestore.rules`, agrega el correo de cada persona
-   autorizada a la lista correspondiente. Ambas listas deben coincidir.
+4. Para autorizar una persona, agrega su correo de Google a
+   `CORREOS_AUTORIZADOS` en `app/app.js` y a la lista de correos de
+   `usuarioAutorizado()` en `firestore.rules`. Ambas listas deben coincidir.
+   Después, publica las reglas actualizadas de Firestore.
 5. Abre la página, inicia sesión con Google y usa **Migrar datos guardados en
    este navegador** en cada dispositivo que tenga registros locales pendientes.
    Los respaldos JSON se pueden cargar con **Cargar respaldo**.
