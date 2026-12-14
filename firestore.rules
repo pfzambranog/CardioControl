@@ -5,10 +5,15 @@ service cloud.firestore {
     function usuarioAutorizado() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email in [
-          "pfzambrano@gmail.com",
-          "olgaedelcarmengarcia@gmail.com"
-        ];
+        && exists(/databases/$(database)/documents/usuariosAutorizados/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/usuariosAutorizados/$(request.auth.token.email)).data.activo == true;
+    }
+
+    match /usuariosAutorizados/{correo} {
+      allow get: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == correo;
+      allow list, create, update, delete: if false;
     }
 
     function registroValido() {

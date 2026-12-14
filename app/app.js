@@ -36,11 +36,6 @@ const FIREBASE_CONFIGURACION = {
   appId: "1:612909093933:web:847c2e410dca1a61a654a4"
 };
 
-const CORREOS_AUTORIZADOS = [
-    "pfzambrano@gmail.com",
-    "olgaedelcarmengarcia@gmail.com"
-];
-
 try {
    const app = firebase.initializeApp(FIREBASE_CONFIGURACION);
    auth = firebase.auth(app);
@@ -140,7 +135,30 @@ document.addEventListener("DOMContentLoaded", async function() {
             return;
         }
 
-        if (!CORREOS_AUTORIZADOS.includes((user.email || "").toLowerCase())) {
+        let autorizado = false;
+        if (user.emailVerified && user.email) {
+            try {
+                const autorizacion = await db.collection("usuariosAutorizados")
+                    .doc(user.email)
+                    .get();
+                autorizado = autorizacion.exists &&
+                    autorizacion.data().activo === true;
+            } catch (error) {
+                if (detenerEscuchaRegistros) detenerEscuchaRegistros();
+                if (detenerEscuchaConfig) detenerEscuchaConfig();
+                detenerEscuchaRegistros = null;
+                detenerEscuchaConfig = null;
+                registrosFirestoreListos = false;
+                registros = [];
+                document.getElementById("appContent").hidden = true;
+                document.getElementById("acceso").hidden = false;
+                mostrarMensajeAcceso(`No se pudo verificar el acceso: ${error.message}`);
+                document.getElementById("btnSalirAcceso").hidden = false;
+                return;
+            }
+        }
+
+        if (!autorizado) {
             if (detenerEscuchaRegistros) detenerEscuchaRegistros();
             if (detenerEscuchaConfig) detenerEscuchaConfig();
             detenerEscuchaRegistros = null;
