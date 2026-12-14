@@ -36,11 +36,6 @@ const FIREBASE_CONFIGURACION = {
   appId: "1:612909093933:web:847c2e410dca1a61a654a4"
 };
 
-const CORREOS_AUTORIZADOS = [
-    "pfzambrano@gmail.com",
-    "olgaedelcarmengarcia@gmail.com"
-];
-
 try {
    const app = firebase.initializeApp(FIREBASE_CONFIGURACION);
    auth = firebase.auth(app);
@@ -119,6 +114,9 @@ document.addEventListener("DOMContentLoaded", async function() {
 
     leerRegistrosLocalesPendientes();
     document.getElementById("btnIniciarGoogle").addEventListener("click", iniciarSesionGoogle);
+    document.getElementById("formIniciarCorreo").addEventListener("submit", iniciarSesionCorreo);
+    document.getElementById("btnRestablecerContrasena").addEventListener("click", restablecerContrasena);
+    document.getElementById("btnVerificarCorreo").addEventListener("click", enviarVerificacionCorreo);
     document.getElementById("btnSalirAcceso").addEventListener("click", cerrarSesion);
 
     if (!auth || !db) {
@@ -127,36 +125,53 @@ document.addEventListener("DOMContentLoaded", async function() {
     }
 
     auth.onAuthStateChanged(async user => {
+        detenerEscuchaDatosAutorizados();
+        document.getElementById("appContent").hidden = true;
+        document.getElementById("acceso").hidden = false;
+
         if (!user) {
-            if (detenerEscuchaRegistros) detenerEscuchaRegistros();
-            if (detenerEscuchaConfig) detenerEscuchaConfig();
-            detenerEscuchaRegistros = null;
-            detenerEscuchaConfig = null;
-            registrosFirestoreListos = false;
-            registros = [];
-            document.getElementById("appContent").hidden = true;
-            document.getElementById("acceso").hidden = false;
             mostrarMensajeAcceso("Inicia sesión con una cuenta autorizada para consultar los datos.");
+            document.getElementById("btnSalirAcceso").hidden = true;
+            document.getElementById("btnVerificarCorreo").hidden = true;
             return;
         }
 
-        if (!CORREOS_AUTORIZADOS.includes((user.email || "").toLowerCase())) {
-            if (detenerEscuchaRegistros) detenerEscuchaRegistros();
-            if (detenerEscuchaConfig) detenerEscuchaConfig();
-            detenerEscuchaRegistros = null;
-            detenerEscuchaConfig = null;
-            registrosFirestoreListos = false;
-            registros = [];
-            document.getElementById("appContent").hidden = true;
-            document.getElementById("acceso").hidden = false;
+        if (!user.emailVerified) {
+            mostrarMensajeAcceso("Verifica tu correo electrónico para poder consultar los datos.");
+            document.getElementById("btnSalirAcceso").hidden = false;
+            document.getElementById("btnVerificarCorreo").hidden = false;
+            return;
+        }
+
+        let autorizado = false;
+        try {
+            if (user.email) {
+                const autorizacion = await db.collection("usuariosAutorizados")
+                    .doc(user.email)
+                    .get();
+                autorizado = autorizacion.exists &&
+                    autorizacion.data().activo === true;
+            }
+            if (auth.currentUser?.uid !== user.uid) return;
+        } catch (error) {
+            if (auth.currentUser?.uid !== user.uid) return;
+            mostrarMensajeAcceso(`No se pudo verificar el acceso: ${error.message}`);
+            document.getElementById("btnSalirAcceso").hidden = false;
+            document.getElementById("btnVerificarCorreo").hidden = true;
+            return;
+        }
+
+        if (!autorizado) {
             mostrarMensajeAcceso(`La cuenta ${user.email || ""} no tiene acceso a estos datos.`);
             document.getElementById("btnSalirAcceso").hidden = false;
+            document.getElementById("btnVerificarCorreo").hidden = true;
             return;
         }
 
         document.getElementById("acceso").hidden = true;
         document.getElementById("appContent").hidden = false;
         document.getElementById("btnSalirAcceso").hidden = true;
+        document.getElementById("btnVerificarCorreo").hidden = true;
         document.getElementById("estadoApp").textContent = `Sesión iniciada: ${user.email}`;
 
         escucharDatosFijosFirestore();
@@ -164,6 +179,15 @@ document.addEventListener("DOMContentLoaded", async function() {
         escucharRegistrosEnTiempoReal();
     });
 });
+
+function detenerEscuchaDatosAutorizados() {
+    if (detenerEscuchaRegistros) detenerEscuchaRegistros();
+    if (detenerEscuchaConfig) detenerEscuchaConfig();
+    detenerEscuchaRegistros = null;
+    detenerEscuchaConfig = null;
+    registrosFirestoreListos = false;
+    registros = [];
+}
 
 function mostrarMensajeAcceso(mensaje) {
     document.getElementById("mensajeAcceso").textContent = mensaje;
@@ -175,6 +199,53 @@ async function iniciarSesionGoogle() {
         await auth.signInWithPopup(proveedor);
     } catch (error) {
         mostrarMensajeAcceso(`No se pudo iniciar sesión: ${error.message}`);
+    }
+}
+
+async function iniciarSesionCorreo(event) {
+    event.preventDefault();
+    const correo = document.getElementById("correoAcceso").value.trim();
+    const contrasena = document.getElementById("contrasenaAcceso").value;
+
+    try {
+        await auth.signInWithEmailAndPassword(correo, contrasena);
+    } catch (error) {
+        mostrarMensajeAcceso(`No se pudo iniciar sesión: ${error.message}`);
+    }
+}
+
+async function restablecerContrasena() {
+    const correo = document.getElementById("correoAcceso").value.trim();
+    if (!correo) {
+        mostrarMensajeAcceso("Escribe tu correo para recibir instrucciones de recuperación.");
+        document.getElementById("correoAcceso").focus();
+        return;
+    }
+
+    try {
+        await auth.sendPasswordResetEmail(correo);
+        mostrarMensajeAcceso("Si existe una cuenta con ese correo, recibirás instrucciones para restablecer la contraseña.");
+    } catch (error) {
+        if (error.code === "auth/user-not-found") {
+            mostrarMensajeAcceso("Si existe una cuenta con ese correo, recibirás instrucciones para restablecer la contraseña.");
+            return;
+        }
+        mostrarMensajeAcceso(`No se pudo enviar el correo de recuperación: ${error.message}`);
+    }
+}
+
+async function enviarVerificacionCorreo() {
+    const user = auth.currentUser;
+    if (!user || user.emailVerified) {
+        mostrarMensajeAcceso("Inicia sesión con la cuenta de correo que necesitas verificar.");
+        return;
+    }
+
+    try {
+        await user.sendEmailVerification();
+        mostrarMensajeAcceso("Enviamos un correo de verificación. Confirma tu dirección y luego vuelve a iniciar sesión.");
+    } catch (error) {
+        mostrarMensajeAcceso(`No se pudo enviar el correo de verificación: ${error.message}`);
     }
 }
 

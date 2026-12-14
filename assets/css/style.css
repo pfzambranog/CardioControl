@@ -30,6 +30,38 @@ body {
     margin: 12px 0 20px;
 }
 
+.panel-acceso > button,
+.formulario-acceso button {
+    width: 100%;
+}
+
+.formulario-acceso {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 12px;
+    text-align: left;
+}
+
+.formulario-acceso input {
+    width: 100%;
+    padding: 8px 10px;
+    background-color: #446789;
+    border: 1px solid #5d88b3;
+    color: #fff;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.separador-acceso {
+    margin: 12px 0;
+    color: #d1d5db;
+}
+
+.nota-acceso {
+    font-size: 13px;
+    color: #d1d5db;
+}
+
 .estado-app {
     min-height: 1.5em;
     color: #d1d5db;
