@@ -18,7 +18,18 @@
         <h1>Control de presión arterial</h1>
         <p id="mensajeAcceso">Inicia sesión con una cuenta autorizada para consultar los datos.</p>
         <button type="button" id="btnIniciarGoogle" class="boton principal">Iniciar sesión con Google</button>
+        <div class="separador-acceso">o</div>
+        <form id="formIniciarCorreo" class="formulario-acceso">
+            <label for="correoAcceso">Correo electrónico</label>
+            <input id="correoAcceso" type="email" autocomplete="username" required>
+            <label for="contrasenaAcceso">Contraseña</label>
+            <input id="contrasenaAcceso" type="password" autocomplete="current-password" required>
+            <button type="submit" class="boton principal">Iniciar sesión con correo y contraseña</button>
+        </form>
+        <button type="button" id="btnRestablecerContrasena" class="boton">Olvidé mi contraseña</button>
+        <button type="button" id="btnVerificarCorreo" class="boton" hidden>Enviar correo de verificación</button>
         <button type="button" id="btnSalirAcceso" class="boton" hidden>Cerrar sesión</button>
+        <p class="nota-acceso">Las cuentas deben ser creadas previamente por un administrador y estar autorizadas para acceder.</p>
     </main>
 
     <div id="appContent" class="pagina-contenedor" hidden>
