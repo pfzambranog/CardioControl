@@ -12,6 +12,29 @@ body {
     line-height: 1.6;
 }
 
+[hidden] {
+    display: none !important;
+}
+
+.panel-acceso {
+    max-width: 440px;
+    margin: 12vh auto;
+    padding: 28px;
+    background-color: #2f5377;
+    border: 1px solid #5d88b3;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.panel-acceso p {
+    margin: 12px 0 20px;
+}
+
+.estado-app {
+    min-height: 1.5em;
+    color: #d1d5db;
+}
+
 .pagina-contenedor {
     max-width: 1200px;
     margin: 0 auto;

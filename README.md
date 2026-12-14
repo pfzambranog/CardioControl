@@ -1,2 +1,35 @@
 # CardioControl
-Repositorio de la Página de Cardio Control
+
+Aplicación estática publicada en GitHub Pages; Firebase Authentication y Cloud
+Firestore almacenan los datos compartidos.
+
+## Activar Firebase
+
+1. En Firebase Console, habilita **Authentication > Sign-in method > Google**.
+2. En **Authentication > Settings > Authorized domains**, agrega
+   `pfzambranog.github.io`.
+3. En **Firestore Database > Rules**, publica el contenido de `firestore.rules`.
+   También se puede publicar con Firebase CLI, después de iniciar sesión:
+
+   ```sh
+   firebase deploy --only firestore:rules --project cardioolguita
+   ```
+
+4. En `app/app.js` y `firestore.rules`, agrega el correo de cada persona
+   autorizada a la lista correspondiente. Ambas listas deben coincidir.
+5. Abre la página, inicia sesión con Google y usa **Migrar datos guardados en
+   este navegador** en cada dispositivo que tenga registros locales pendientes.
+   Los respaldos JSON se pueden cargar con **Cargar respaldo**.
+
+La aplicación solo muestra los datos después de autenticar una cuenta autorizada.
+Los registros, eliminaciones y cambios de configuración se guardan en Firestore;
+los archivos JSON se usan únicamente para importar/exportar respaldos.
+
+## Datos sensibles
+
+Este repositorio es público y actualmente contiene archivos JSON con datos de
+salud e información identificable. Migrar el sitio a Firestore no elimina esos
+archivos ni sus versiones del historial público de Git. Antes de compartir o
+considerar completa la migración, confirma que los datos necesarios están en
+Firestore y gestiona la retirada de los archivos expuestos y del historial
+público. Las reglas de Firestore deben publicarse antes de usar la aplicación.

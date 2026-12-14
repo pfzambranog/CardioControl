@@ -10,10 +10,18 @@
     <script src="libs/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 </head>
 <body>
-    <div class="pagina-contenedor">
+    <main id="acceso" class="panel-acceso">
+        <h1>Control de presión arterial</h1>
+        <p id="mensajeAcceso">Inicia sesión con una cuenta autorizada para consultar los datos.</p>
+        <button type="button" id="btnIniciarGoogle" class="boton principal">Iniciar sesión con Google</button>
+        <button type="button" id="btnSalirAcceso" class="boton" hidden>Cerrar sesión</button>
+    </main>
+
+    <div id="appContent" class="pagina-contenedor" hidden>
         <!-- ENCABEZADO -->
         <header class="encabezado-principal">
             <div class="fila-superior">
@@ -33,7 +41,9 @@
                 <label>Doctor:</label>
                 <input type="text" id="entradaDoctor" class="campo-doctor" maxlength="100">
                 <button type="button" id="btnActualizarDatos" class="boton-pequeno">Actualizar</button>
+                <button type="button" id="btnCerrarSesion" class="boton-pequeno">Cerrar sesión</button>
             </div>
+            <p id="estadoApp" class="estado-app" role="status"></p>
         </header>
 
         <!-- SECCIÓN CAPTURA DE DATOS -->
@@ -159,6 +169,14 @@
                 </table>
             </div>
         </section>
+
+        <div class="importar-json">
+            <label>Cargar respaldo:</label>
+            <input type="file" id="archivoJson" accept=".json">
+            <button type="button" id="btnImportar">Cargar</button>
+            <button type="button" id="btnExportar">Descargar respaldo</button>
+            <button type="button" id="btnMigrarLocal">Migrar datos guardados en este navegador</button>
+        </div>
     </div>
 
     <!-- SCRIPT PARA MOSTRAR LA FECHA -->
@@ -173,12 +191,6 @@
         }
     });
     </script>
-
-    <div class="importar-json">
-        <label>Cargar respaldo:</label>
-        <input type="file" id="archivoJson" accept=".json">
-        <button type="button" id="btnImportar">Cargar</button>
-    </div>
 
     <script src="app/app.js"></script>
 </body>

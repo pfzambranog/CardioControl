@@ -4,21 +4,29 @@
 // ==========================================================
 
 let CONFIG = { PACIENTE: "", DOCTOR: "" };
-const RUTA_DATOS_FIJOS = "assets/js/datos_fijos.json";
 const RUTA_LIMITES          = "assets/js/limites.json";
 const RUTA_LOGO_BASE64            = "assets/images/logo_base64.txt";
 
 let LIMITES = null;
 let LOGO_BASE64 = null;
 let registros = [];
+let registrosFirestoreListos = false;
+let registrosLocalesPendientes = [];
+let configuracionLocalPendiente = null;
+let configuracionFirestoreExiste = false;
+let configuracionFirestoreLista = false;
 let graficoPresion, graficoPulso;
 const { jsPDF } = window.jspdf;
+let eventosAsignados = false;
 
 // ==========================================================
-// FIREBASE - INICIALIZACIÓN GRADUAL
+// FIREBASE
 // ==========================================================
 
 let db = null;
+let auth = null;
+let detenerEscuchaRegistros = null;
+let detenerEscuchaConfig = null;
 const FIREBASE_CONFIGURACION = {
   apiKey: "AIzaSyBmzYPFA3eveQlCndfelxAt412eX0cbxOg",
   authDomain: "cardioolguita.firebaseapp.com",
@@ -28,14 +36,14 @@ const FIREBASE_CONFIGURACION = {
   appId: "1:612909093933:web:847c2e410dca1a61a654a4"
 };
 
-if (FIREBASE_CONFIGURACION) {
-    try {
-        const app = firebase.initializeApp(FIREBASE_CONFIGURACION);
-        db = firebase.firestore(app);
-        console.log("? Firebase conectado");
-    } catch (e) {
-        console.warn("?? Firebase ya inicializado o no disponible");
-    }
+const CORREOS_AUTORIZADOS = ["pfzambrano@gmail.com"];
+
+try {
+   const app = firebase.initializeApp(FIREBASE_CONFIGURACION);
+   auth = firebase.auth(app);
+   db = firebase.firestore(app);
+} catch (error) {
+   console.error("No se pudo inicializar Firebase:", error);
 }
 
 async function cargarLimitesJSON() {
@@ -101,27 +109,79 @@ async function cargarLogoBase64() {
 }
 	
 document.addEventListener("DOMContentLoaded", async function() {
-    console.log("DOM cargado - iniciando aplicación");
-    
     mostrarFechaHoy();
     establecerLimitesFecha();
-    
-    await cargarDatosFijosJSON();
-	// Ajuste de carga de limites y logo txt
-	
     await cargarLimitesJSON();
     await cargarLogoBase64();
-	// fin Ajuste de carga de limites y logo txt
 
-    cargarLocalStorage();
-    
-    asignarEventos();
-    renderizarTabla();
-    calcularEstadisticasSemana();
-    dibujarGraficos();
-    
-    escucharRegistrosEnTiempoReal();
+    leerRegistrosLocalesPendientes();
+    document.getElementById("btnIniciarGoogle").addEventListener("click", iniciarSesionGoogle);
+    document.getElementById("btnSalirAcceso").addEventListener("click", cerrarSesion);
+
+    if (!auth || !db) {
+        mostrarMensajeAcceso("No fue posible conectar con Firebase. Recarga la página o intenta más tarde.");
+        return;
+    }
+
+    auth.onAuthStateChanged(async user => {
+        if (!user) {
+            if (detenerEscuchaRegistros) detenerEscuchaRegistros();
+            if (detenerEscuchaConfig) detenerEscuchaConfig();
+            detenerEscuchaRegistros = null;
+            detenerEscuchaConfig = null;
+            registrosFirestoreListos = false;
+            registros = [];
+            document.getElementById("appContent").hidden = true;
+            document.getElementById("acceso").hidden = false;
+            mostrarMensajeAcceso("Inicia sesión con una cuenta autorizada para consultar los datos.");
+            return;
+        }
+
+        if (!CORREOS_AUTORIZADOS.includes((user.email || "").toLowerCase())) {
+            if (detenerEscuchaRegistros) detenerEscuchaRegistros();
+            if (detenerEscuchaConfig) detenerEscuchaConfig();
+            detenerEscuchaRegistros = null;
+            detenerEscuchaConfig = null;
+            registrosFirestoreListos = false;
+            registros = [];
+            document.getElementById("appContent").hidden = true;
+            document.getElementById("acceso").hidden = false;
+            mostrarMensajeAcceso(`La cuenta ${user.email || ""} no tiene acceso a estos datos.`);
+            document.getElementById("btnSalirAcceso").hidden = false;
+            return;
+        }
+
+        document.getElementById("acceso").hidden = true;
+        document.getElementById("appContent").hidden = false;
+        document.getElementById("btnSalirAcceso").hidden = true;
+        document.getElementById("estadoApp").textContent = `Sesión iniciada: ${user.email}`;
+
+        escucharDatosFijosFirestore();
+        asignarEventos();
+        escucharRegistrosEnTiempoReal();
+    });
 });
+
+function mostrarMensajeAcceso(mensaje) {
+    document.getElementById("mensajeAcceso").textContent = mensaje;
+}
+
+async function iniciarSesionGoogle() {
+    try {
+        const proveedor = new firebase.auth.GoogleAuthProvider();
+        await auth.signInWithPopup(proveedor);
+    } catch (error) {
+        mostrarMensajeAcceso(`No se pudo iniciar sesión: ${error.message}`);
+    }
+}
+
+async function cerrarSesion() {
+    try {
+        await auth.signOut();
+    } catch (error) {
+        document.getElementById("estadoApp").textContent = `No se pudo cerrar sesión: ${error.message}`;
+    }
+}
 
 // ===================== FECHA DEL DIA =====================
 function mostrarFechaHoy() {
@@ -175,27 +235,68 @@ function validarRangoFecha(fechaIngresada) {
 
 // ===================== CARGAR DATOS FIJOS =====================
 
-async function cargarDatosFijosJSON() {
+function escucharDatosFijosFirestore() {
+    if (detenerEscuchaConfig) detenerEscuchaConfig();
+    detenerEscuchaConfig = db.collection("configuracion").doc("principal").onSnapshot(snapshot => {
+        configuracionFirestoreExiste = snapshot.exists;
+        configuracionFirestoreLista = true;
+        const datos = snapshot.data() || configuracionLocalPendiente || {};
+        CONFIG.PACIENTE = datos.paciente || "";
+        CONFIG.DOCTOR = datos.doctor || "";
+        actualizarCamposEncabezado();
+    }, error => {
+        mostrarEstadoApp(`No se pudo cargar la configuración compartida: ${error.message}`);
+    });
+}
+
+function mostrarEstadoApp(mensaje) {
+    document.getElementById("estadoApp").textContent = mensaje;
+}
+
+function actualizarDatosFijos() {
+    if (!configuracionFirestoreLista) {
+        alert("Espera a que termine la sincronización con Firebase antes de guardar la configuración.");
+        return;
+    }
+
+    const nuevoPaciente = document.getElementById("entradaPaciente").value.trim();
+    const nuevoDoctor = document.getElementById("entradaDoctor").value.trim();
+
+    if (!nuevoPaciente) {
+        alert("El nombre del paciente no puede estar vacío");
+        return;
+    }
+
+    db.collection("configuracion").doc("principal").set({
+        paciente: nuevoPaciente,
+        doctor: nuevoDoctor
+    }).then(() => {
+        configuracionFirestoreExiste = true;
+        configuracionLocalPendiente = null;
+        mostrarEstadoApp("Configuración compartida actualizada.");
+    }).catch(error => {
+        alert(`No se pudo guardar la configuración: ${error.message}`);
+    });
+}
+
+function leerRegistrosLocalesPendientes() {
     try {
-        const respuesta = await fetch(RUTA_DATOS_FIJOS, { cache: "no-store" });
-        if (!respuesta.ok) throw new Error("Archivo no encontrado");
-        const datos = await respuesta.json();
-        if (datos.config && datos.config.length > 0) {
-            CONFIG.PACIENTE = datos.config[0].paciente || "";
-            CONFIG.DOCTOR = (datos.config[0].doctor || "").trim();
+        const datos = JSON.parse(localStorage.getItem("cardioRegistros") || "[]");
+        registrosLocalesPendientes = Array.isArray(datos) ? datos : [];
+    } catch (error) {
+        registrosLocalesPendientes = [];
+        console.error("No se pudieron leer los registros locales para migrarlos:", error);
+    }
+
+    try {
+        const configuracion = JSON.parse(localStorage.getItem("cardioConfig") || "null");
+        if (configuracion && typeof configuracion.paciente === "string" &&
+            typeof configuracion.doctor === "string") {
+            configuracionLocalPendiente = configuracion;
         }
     } catch (error) {
-        console.warn("?? No se pudo leer datos_fijos.json");
+        console.error("No se pudo leer la configuración local para migrarla:", error);
     }
-    
-    const guardadoLocal = localStorage.getItem("cardioConfig");
-    if (guardadoLocal) {
-        const datosLS = JSON.parse(guardadoLocal);
-        CONFIG.PACIENTE = datosLS.paciente;
-        CONFIG.DOCTOR = datosLS.doctor;
-    }
-    
-    actualizarCamposEncabezado();
 }
 
 function actualizarCamposEncabezado() {
@@ -205,90 +306,27 @@ function actualizarCamposEncabezado() {
     if (doctor) doctor.value = CONFIG.DOCTOR;
 }
 
-// ===================== ACTUALIZAR DATOS FIJOS =====================
-
-function descargarDatosFijosActualizados() {
-    const nuevoPaciente = document.getElementById("entradaPaciente").value.trim();
-    const nuevoDoctor = document.getElementById("entradaDoctor").value.trim();
-
-    if (!nuevoPaciente) {
-        alert("El nombre del paciente no puede estar vacío");
-        return;
-    }
-
-    localStorage.setItem("cardioConfig", JSON.stringify({
-        paciente: nuevoPaciente,
-        doctor: nuevoDoctor
-    }));
-
-    const contenido = JSON.stringify({
-        config: [{
-            paciente: nuevoPaciente,
-            doctor: nuevoDoctor
-        }]
-    }, null, 2);
-
-    const blob = new Blob([contenido], {
-        type: "application/json"
-    });
-
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-
-    a.href = url;
-    a.download = "datos_fijos.json";
-
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-
-    URL.revokeObjectURL(url);
-
-    alert(
-        "✅ Configuración actualizada correctamente.\n\n" +
-        "Se ha descargado el archivo datos_fijos.json.\n\n" +
-        "IMPORTANTE:\n" +
-        "Reemplaza manualmente el archivo ubicado en:\n\n" +
-        "Cardio/assets/js/datos_fijos.json"
-    );
-}
-
-// ===================== LOCALSTORAGE =====================
-function guardarLocalStorage() {
-    if (!registros) registros = [];
-    localStorage.setItem("cardioRegistros", JSON.stringify(registros));
-    console.log(`?? Guardados ${registros.length} registros`);
-}
-
-function cargarLocalStorage() {
-    const datos = localStorage.getItem("cardioRegistros");
-    if (datos) {
-        try {
-            registros = JSON.parse(datos);
-            console.log(`? ${registros.length} registros cargados desde localStorage`);
-        } catch (e) {
-            console.error("?? Error al cargar registros, iniciando vacío");
-            registros = [];
-        }
-    } else {
-        registros = [];
-        console.log("?? Sin registros previos - iniciando vacío");
-    }
-}
-
 // ===================== EVENTOS =====================
 function asignarEventos() {
+    if (eventosAsignados) return;
     const form = document.getElementById("formRegistro");
     const btnCancelar = document.getElementById("btnCancelar");
     const btnPDF = document.getElementById("btnGenerarPDF");
     const btnActualizar = document.getElementById("btnActualizarDatos");
     const btnImportar = document.getElementById("btnImportar");
+    const btnExportar = document.getElementById("btnExportar");
+    const btnMigrarLocal = document.getElementById("btnMigrarLocal");
+    const btnCerrarSesion = document.getElementById("btnCerrarSesion");
     
     if (form) form.addEventListener("submit", guardarRegistro);
     if (btnCancelar) btnCancelar.addEventListener("click", limpiarFormulario);
     if (btnPDF) btnPDF.addEventListener("click", generarPDF);
-    if (btnActualizar) btnActualizar.addEventListener("click", descargarDatosFijosActualizados);
+    if (btnActualizar) btnActualizar.addEventListener("click", actualizarDatosFijos);
     if (btnImportar) btnImportar.addEventListener("click", importarJSON);
+    if (btnExportar) btnExportar.addEventListener("click", descargarRespaldo);
+    if (btnMigrarLocal) btnMigrarLocal.addEventListener("click", migrarRegistrosLocales);
+    if (btnCerrarSesion) btnCerrarSesion.addEventListener("click", cerrarSesion);
+    eventosAsignados = true;
 }
 
 // ===================== VALIDACION =====================
@@ -315,8 +353,12 @@ function validarCampos() {
 }
 
 // ===================== GUARDAR REGISTRO =====================
-function guardarRegistro(e) {
+async function guardarRegistro(e) {
     e.preventDefault();
+    if (!registrosFirestoreListos) {
+        alert("Espera a que termine la sincronización con Firebase antes de guardar.");
+        return;
+    }
     const datos = validarCampos();
     if (!datos) return;
     
@@ -325,56 +367,79 @@ function guardarRegistro(e) {
         alert("Ya existe un registro para esta fecha y turno");
         return;
     }
-    
-    registros.push({ id: Date.now(), ...datos });
-    guardarLocalStorage();
-    
-    if (db) {
-        db.collection("registros").add({
-            fecha: datos.fecha,
-            turno: datos.turno,
-            sistolica: datos.sistolica,
-            diastolica: datos.diastolica,
-            pulso: datos.pulso,
-            fechaSubida: firebase.firestore.FieldValue.serverTimestamp()
-        }).catch(error => console.warn("?? Firebase no disponible"));
+
+    try {
+        await guardarRegistrosFirestore([datos]);
+        limpiarFormulario();
+        mostrarEstadoApp("Registro guardado y sincronizado.");
+    } catch (error) {
+        alert(`No se pudo guardar el registro en Firebase: ${error.message}`);
     }
-    
-    generarJSONMensual(datos.fecha);
-    limpiarFormulario();
-    renderizarTabla();
-    calcularEstadisticasSemana();
-    dibujarGraficos();
-    alert("? Registro guardado correctamente");
 }
 
 // ===================== FIREBASE ESCUCHA =====================
 function escucharRegistrosEnTiempoReal() {
-    if (!db) return;
-    
-    db.collection("registros").orderBy("fecha", "desc").onSnapshot({ includeMetadataChanges: true }, 
-        (snapshot) => {
-            if (snapshot.metadata.fromCache) return;
-            registros = [];
-            snapshot.forEach((doc) => {
-                registros.push({
-                    id: doc.id,
-                    fecha: doc.data().fecha,
-                    turno: doc.data().turno,
-                    sistolica: doc.data().sistolica,
-                    diastolica: doc.data().diastolica,
-                    pulso: doc.data().pulso
-                });
+    if (detenerEscuchaRegistros) detenerEscuchaRegistros();
+    detenerEscuchaRegistros = db.collection("registros").orderBy("fecha", "desc").onSnapshot(snapshot => {
+        registros = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        registrosFirestoreListos = true;
+        renderizarTabla();
+        calcularEstadisticasSemana();
+        dibujarGraficos();
+    }, error => {
+        mostrarEstadoApp(`No se pudieron sincronizar los registros: ${error.message}`);
+    });
+}
+
+function claveRegistro(registro) {
+    return `${registro.fecha}_${registro.turno}`;
+}
+
+function idRegistro(registro) {
+    return claveRegistro(registro).replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
+function normalizarRegistro(item) {
+    if (!item || typeof item !== "object") return null;
+    const fecha = String(item.fecha || "");
+    const turnoNormalizado = String(item.turno || "").normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const turno = turnoNormalizado === "manana" ? "Manana" :
+        turnoNormalizado === "tarde" ? "Tarde" :
+        turnoNormalizado === "noche" ? "Noche" : null;
+    const sistolica = Number(item.sistolica);
+    const diastolica = Number(item.diastolica);
+    const pulso = Number(item.pulso);
+
+    const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fecha) &&
+        !Number.isNaN(Date.parse(`${fecha}T00:00:00Z`)) &&
+        new Date(`${fecha}T00:00:00Z`).toISOString().slice(0, 10) === fecha;
+    if (!fechaValida || !turno ||
+        !Number.isInteger(sistolica) || sistolica < 60 || sistolica > 250 ||
+        !Number.isInteger(diastolica) || diastolica < 30 || diastolica > 150 ||
+        !Number.isInteger(pulso) || pulso < 30 || pulso > 220) {
+        return null;
+    }
+
+    return { fecha, turno, sistolica, diastolica, pulso };
+}
+
+async function guardarRegistrosFirestore(nuevosRegistros) {
+    for (let inicio = 0; inicio < nuevosRegistros.length; inicio += 450) {
+        const lote = nuevosRegistros.slice(inicio, inicio + 450);
+        await db.runTransaction(async transaccion => {
+            const referencias = lote.map(registro => db.collection("registros").doc(idRegistro(registro)));
+            const documentos = await Promise.all(referencias.map(referencia => transaccion.get(referencia)));
+            documentos.forEach((documento, indice) => {
+                if (!documento.exists) {
+                    transaccion.set(referencias[indice], {
+                        ...lote[indice],
+                        fechaSubida: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                }
             });
-            guardarLocalStorage();
-            renderizarTabla();
-            calcularEstadisticasSemana();
-            dibujarGraficos();
-        }, 
-        (error) => {
-            console.warn("?? Firebase sin conexión — datos locales intactos");
-        }
-    );
+        });
+    }
 }
 
 function limpiarFormulario() {
@@ -383,30 +448,85 @@ function limpiarFormulario() {
     establecerLimitesFecha();
 }
 
-// ===================== GENERAR JSON MENSUAL =====================
-function generarJSONMensual(fechaRegistro) {
-    const anioMes = fechaRegistro.substring(0, 7);
-    const nombreArchivo = `cardio-${anioMes}.json`;
-    const registrosMes = registros.filter(r => r.fecha.startsWith(anioMes));
-    
-    const contenido = JSON.stringify(registrosMes.map(r => ({
-        fecha: r.fecha,
-        turno: r.turno,
-        sistolica: r.sistolica.toString(),
-        diastolica: r.diastolica.toString(),
-        pulso: r.pulso.toString()
+// ===================== RESPALDO Y MIGRACION =====================
+function descargarRespaldo() {
+    if (!registrosFirestoreListos) {
+        alert("Espera a que termine la sincronización con Firebase antes de descargar un respaldo.");
+        return;
+    }
+    const contenido = JSON.stringify(registros.map(({ fecha, turno, sistolica, diastolica, pulso }) => ({
+        fecha, turno, sistolica, diastolica, pulso
     })), null, 2);
-    
+    descargarArchivo(contenido, "cardio-respaldo.json");
+}
+
+function descargarArchivo(contenido, nombre) {
     const blob = new Blob([contenido], { type: "application/json; charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = nombreArchivo;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = nombre;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
     URL.revokeObjectURL(url);
-    console.log("?? Descargado:", nombreArchivo);
+}
+
+async function importarRegistros(datosImportados) {
+    if (!registrosFirestoreListos) {
+        throw new Error("Espera a que termine la sincronización con Firebase antes de importar.");
+    }
+    if (!Array.isArray(datosImportados)) throw new Error("El respaldo debe contener un arreglo de registros.");
+    const existentes = new Set(registros.map(claveRegistro));
+    const nuevos = [];
+    let omitidos = 0;
+
+    datosImportados.forEach(item => {
+        const registro = normalizarRegistro(item);
+        if (!registro || existentes.has(claveRegistro(registro))) {
+            omitidos++;
+            return;
+        }
+        existentes.add(claveRegistro(registro));
+        nuevos.push(registro);
+    });
+
+    for (let inicio = 0; inicio < nuevos.length; inicio += 450) {
+        await guardarRegistrosFirestore(nuevos.slice(inicio, inicio + 450));
+    }
+    return { nuevos: nuevos.length, omitidos };
+}
+
+async function migrarRegistrosLocales() {
+    if (!configuracionFirestoreLista || !registrosFirestoreListos) {
+        alert("Espera a que termine la sincronización con Firebase antes de migrar datos.");
+        return;
+    }
+    if (!registrosLocalesPendientes.length && !configuracionLocalPendiente) {
+        alert("No hay datos locales pendientes de migración en este navegador.");
+        return;
+    }
+    if (!confirm(`Se revisarán ${registrosLocalesPendientes.length} registros y la configuración local de este navegador. Los datos existentes en Firebase se conservarán. ¿Continuar?`)) {
+        return;
+    }
+
+    try {
+        const resultado = registrosLocalesPendientes.length
+            ? await importarRegistros(registrosLocalesPendientes)
+            : { nuevos: 0, omitidos: 0 };
+        if (configuracionLocalPendiente && !configuracionFirestoreExiste) {
+            await db.collection("configuracion").doc("principal").set(configuracionLocalPendiente);
+            configuracionFirestoreExiste = true;
+        }
+        registrosLocalesPendientes = [];
+        configuracionLocalPendiente = null;
+        localStorage.removeItem("cardioRegistros");
+        localStorage.removeItem("cardioConfig");
+        mostrarEstadoApp("Migración local terminada.");
+        alert(`Migración completada: ${resultado.nuevos} registros nuevos, ${resultado.omitidos} omitidos o inválidos.`);
+    } catch (error) {
+        alert(`No se pudieron migrar los datos locales: ${error.message}`);
+    }
 }
 
 // ===================== IMPORTAR JSON DE RESPALDO =====================
@@ -419,37 +539,12 @@ function importarJSON() {
     }
     
     const lector = new FileReader();
-    lector.onload = function(e) {
+    lector.onload = async function(e) {
         try {
-            const datosImportados = JSON.parse(e.target.result);
-            if (!Array.isArray(datosImportados)) throw new Error("Formato inválido");
-            
-            let nuevos = 0, existentes = 0;
-            datosImportados.forEach(item => {
-                if (!item.fecha || !item.turno) return;
-                const existe = registros.some(r => r.fecha === item.fecha && r.turno === item.turno);
-                if (!existe) {
-                    registros.push({
-                        id: Date.now() + Math.random(),
-                        fecha: item.fecha,
-                        turno: item.turno,
-                        sistolica: parseInt(item.sistolica),
-                        diastolica: parseInt(item.diastolica),
-                        pulso: parseInt(item.pulso)
-                    });
-                    nuevos++;
-                } else {
-                    existentes++;
-                }
-            });
-            
-            guardarLocalStorage();
-            renderizarTabla();
-            calcularEstadisticasSemana();
-            dibujarGraficos();
-            alert(`? Importación completada:\n${nuevos} registros nuevos\n${existentes} ya existentes`);
+            const resultado = await importarRegistros(JSON.parse(e.target.result));
+            alert(`Importación completada:\n${resultado.nuevos} registros nuevos\n${resultado.omitidos} omitidos o inválidos`);
         } catch (err) {
-            alert("? Error: " + err.message);
+            alert(`Error al importar el respaldo: ${err.message}`);
         }
     };
     lector.readAsText(archivo, "utf-8");
@@ -500,12 +595,16 @@ function renderizarTabla() {
 
 
 window.eliminarRegistro = function(id) {
+    if (!registrosFirestoreListos) {
+        alert("Espera a que termine la sincronización con Firebase antes de eliminar.");
+        return;
+    }
     if (!confirm("¿Eliminar este registro?")) return;
-    registros = registros.filter(r => r.id != id);
-    guardarLocalStorage();
-    renderizarTabla();
-    calcularEstadisticasSemana();
-    dibujarGraficos();
+    db.collection("registros").doc(String(id)).delete().then(() => {
+        mostrarEstadoApp("Registro eliminado y sincronizado.");
+    }).catch(error => {
+        alert(`No se pudo eliminar el registro: ${error.message}`);
+    });
 };
 
 
@@ -618,6 +717,10 @@ function dibujarGraficos() {
 // ===================== GENERAR PDF =====================
 
 async function generarPDF() {
+    if (!registrosFirestoreListos) {
+        alert("Espera a que termine la sincronización con Firebase antes de emitir el reporte.");
+        return;
+    }
     const mesSeleccionado = parseInt(document.getElementById("reporteMes").value);
     const anioSeleccionado = parseInt(document.getElementById("reporteAnio").value);
    
@@ -628,21 +731,8 @@ async function generarPDF() {
         "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
     ][mesSeleccionado - 1];
     
-    // El PDF toma los datos del archivo mensual exportado, no del estado de Firebase.
-    const rutaMes = `assets/datos/cardio-${anioSeleccionado}-${String(mesSeleccionado).padStart(2, "0")}.json`;
-    let registrosMes;
-    try {
-        const respuesta = await fetch(rutaMes, { cache: "no-store" });
-        if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-        const contenido = await respuesta.json();
-        if (!Array.isArray(contenido)) throw new Error("El JSON debe contener un arreglo de registros");
-        registrosMes = contenido.filter(r => typeof r.fecha === "string" &&
-            r.fecha.startsWith(`${anioSeleccionado}-${String(mesSeleccionado).padStart(2, "0")}-`));
-    } catch (error) {
-        console.error("Error leyendo el archivo mensual:", error);
-        alert(`No se pudo leer ${rutaMes}. Coloca el JSON en assets/datos y vuelve a emitir el reporte.`);
-        return;
-    }
+    const prefijoMes = `${anioSeleccionado}-${String(mesSeleccionado).padStart(2, "0")}-`;
+    const registrosMes = registros.filter(registro => registro.fecha.startsWith(prefijoMes));
 
     const ultimoDia = new Date(anioSeleccionado, mesSeleccionado, 0).getDate();
     
