@@ -1,0 +1,49 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function usuarioAutorizado() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == "pfzambrano@gmail.com";
+    }
+
+    function registroValido() {
+      return request.resource.data.keys().hasAll([
+          "fecha", "turno", "sistolica", "diastolica", "pulso"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "fecha", "turno", "sistolica", "diastolica", "pulso", "fechaSubida"
+        ])
+        && request.resource.data.fecha is string
+        && request.resource.data.fecha.matches("^\\d{4}-\\d{2}-\\d{2}$")
+        && request.resource.data.turno in ["Manana", "Tarde", "Noche"]
+        && request.resource.data.sistolica is int
+        && request.resource.data.sistolica >= 60
+        && request.resource.data.sistolica <= 250
+        && request.resource.data.diastolica is int
+        && request.resource.data.diastolica >= 30
+        && request.resource.data.diastolica <= 150
+        && request.resource.data.pulso is int
+        && request.resource.data.pulso >= 30
+        && request.resource.data.pulso <= 220
+        && (!("fechaSubida" in request.resource.data)
+          || request.resource.data.fechaSubida is timestamp);
+    }
+
+    match /registros/{registroId} {
+      allow read: if usuarioAutorizado();
+      allow create, update: if usuarioAutorizado() && registroValido();
+      allow delete: if usuarioAutorizado();
+    }
+
+    match /configuracion/principal {
+      allow read: if usuarioAutorizado();
+      allow create, update: if usuarioAutorizado()
+        && request.resource.data.keys().hasOnly(["paciente", "doctor"])
+        && request.resource.data.paciente is string
+        && request.resource.data.doctor is string;
+      allow delete: if false;
+    }
+  }
+}
