@@ -48,9 +48,22 @@ service cloud.firestore {
     match /configuracion/principal {
       allow read: if usuarioAutorizado();
       allow create, update: if usuarioAutorizado()
-        && request.resource.data.keys().hasOnly(["paciente", "doctor"])
+        && request.resource.data.keys().hasOnly(["paciente", "doctor", "edad", "peso", "estatura"])
         && request.resource.data.paciente is string
-        && request.resource.data.doctor is string;
+        && request.resource.data.doctor is string
+        && (!("edad" in request.resource.data) || request.resource.data.edad == null || (request.resource.data.edad is int && request.resource.data.edad >= 0 && request.resource.data.edad <= 120))
+        && (!("peso" in request.resource.data) || request.resource.data.peso == null || (request.resource.data.peso is number && request.resource.data.peso >= 1 && request.resource.data.peso <= 500))
+        && (!("estatura" in request.resource.data) || request.resource.data.estatura == null || (request.resource.data.estatura is number && request.resource.data.estatura >= 30 && request.resource.data.estatura <= 250));
+      allow delete: if false;
+    }
+
+    match /enfermedadesPrevias/principal {
+      allow read: if usuarioAutorizado();
+      allow create, update: if usuarioAutorizado()
+        && request.resource.data.keys().hasOnly(["enfermedades", "otras", "otrasTiempo"])
+        && request.resource.data.enfermedades is list
+        && request.resource.data.otras is string
+        && request.resource.data.otrasTiempo is string;
       allow delete: if false;
     }
   }

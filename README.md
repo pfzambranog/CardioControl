@@ -40,6 +40,17 @@ La aplicación solo muestra los datos después de autenticar una cuenta autoriza
 Los registros, eliminaciones y cambios de configuración se guardan en Firestore;
 los archivos JSON se usan únicamente para importar/exportar respaldos.
 
+## Datos fijos y enfermedades previas
+
+- `assets/js/datos_fijos.json` contiene los valores iniciales del paciente y del
+  doctor. Edad, peso y estatura se administran desde el encabezado y se sincronizan
+  en Firestore.
+- `assets/js/enfermedades_previas.json` contiene la lista disponible para el
+  selector. Las selecciones, tiempos de diagnóstico y otros diagnósticos se
+  sincronizan en el documento `enfermedadesPrevias/principal` de Firestore.
+- El índice de masa corporal se calcula como peso (kg) dividido por estatura
+  (metros) al cuadrado.
+
 ## Datos sensibles
 
 Este repositorio es público y actualmente contiene archivos JSON con datos de
