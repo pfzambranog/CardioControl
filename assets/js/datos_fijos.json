@@ -2,7 +2,10 @@
   "config": [
     {
       "paciente": "Olga del Carmen García",
-      "doctor": "Dra. Tania Zambrano"
+      "doctor": "Dra. Tania Zambrano",
+      "edad": null,
+      "peso": null,
+      "estatura": null
     }
   ]
 }

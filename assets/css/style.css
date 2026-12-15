@@ -136,6 +136,25 @@ body {
     font-size: 15px;
 }
 
+.campo-numero {
+    width: 90px;
+    padding: 6px 10px;
+    background-color: #446789;
+    border: 1px solid #5d88b3;
+    color: #fff;
+    border-radius: 4px;
+    font-size: 15px;
+}
+
+.campo-imc {
+    min-width: 70px;
+    padding: 6px 10px;
+    background-color: #183a5a;
+    border: 1px solid #5d88b3;
+    color: #fff;
+    border-radius: 4px;
+}
+
 .boton-pequeno {
     padding: 6px 14px;
     background-color: #2563eb;
@@ -351,6 +370,51 @@ th {
 
 .btn-editar { background-color: #2563eb; color: #fff; }
 .btn-eliminar { background-color: #b91c1c; color: #fff; }
+
+.dialogo-enfermedades {
+    width: min(760px, calc(100% - 32px));
+    margin: auto;
+    border: 1px solid #5d88b3;
+    border-radius: 10px;
+    background-color: #2f5377;
+    color: #fff;
+    padding: 20px;
+}
+
+.dialogo-enfermedades::backdrop {
+    background: rgba(10, 25, 40, 0.75);
+}
+
+.dialogo-enfermedades h2,
+.dialogo-enfermedades p {
+    margin-bottom: 12px;
+}
+
+.dialogo-enfermedades input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+}
+
+.dialogo-enfermedades input[type="text"],
+.dialogo-enfermedades textarea {
+    width: 100%;
+    padding: 6px 8px;
+    background-color: #446789;
+    border: 1px solid #5d88b3;
+    color: #fff;
+    border-radius: 4px;
+}
+
+.campo-otros {
+    margin-top: 14px;
+}
+
+.acciones-dialogo {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 16px;
+}
 
 /* === IMPORTAR RESPALDO === */
 .importar-json {

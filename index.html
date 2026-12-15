@@ -51,8 +51,17 @@
             <div class="fila-doctor">
                 <label>Doctor:</label>
                 <input type="text" id="entradaDoctor" class="campo-doctor" maxlength="100">
+                <label>Edad:</label>
+                <input type="number" id="entradaEdad" class="campo-numero" min="0" max="120">
+                <label>Peso (kg):</label>
+                <input type="number" id="entradaPeso" class="campo-numero" min="1" max="500" step="0.1">
+                <label>Estatura (cm):</label>
+                <input type="number" id="entradaEstatura" class="campo-numero" min="30" max="250" step="0.1">
+                <label>IMC:</label>
+                <output id="salidaIMC" class="campo-imc">-</output>
                 <button type="button" id="btnActualizarDatos" class="boton-pequeno">Actualizar</button>
                 <button type="button" id="btnCerrarSesion" class="boton-pequeno">Cerrar sesión</button>
+                <button type="button" id="btnEnfermedadesPrevias" class="boton-pequeno">Enfermedades previas</button>
             </div>
             <p id="estadoApp" class="estado-app" role="status"></p>
         </header>
@@ -173,6 +182,7 @@
                             <th>Sistólica</th>
                             <th>Diastólica</th>
                             <th>Pulso</th>
+                            <th>PAM</th>
                             <th>Acción</th>
                         </tr>
                     </thead>
@@ -189,6 +199,37 @@
             <button type="button" id="btnMigrarLocal">Migrar datos guardados en este navegador</button>
         </div>
     </div>
+
+    <dialog id="dialogoEnfermedades" class="dialogo-enfermedades">
+        <form id="formEnfermedades" method="dialog">
+            <h2>Enfermedades previas</h2>
+            <p>Marque las enfermedades y agregue el tiempo desde el diagnóstico.</p>
+            <div class="contenedor-tabla">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Enfermedad</th>
+                            <th>Padece</th>
+                            <th>Tiempo desde el diagnóstico</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cuerpoEnfermedades"></tbody>
+                </table>
+            </div>
+            <div class="campo-grupo campo-otros">
+                <label for="otrasEnfermedades">Otros diagnósticos conocidos</label>
+                <textarea id="otrasEnfermedades" rows="3" placeholder="Mencione otras enfermedades que padece"></textarea>
+            </div>
+            <div class="campo-grupo campo-otros">
+                <label for="otrasEnfermedadesTiempo">Tiempo desde los otros diagnósticos</label>
+                <input type="text" id="otrasEnfermedadesTiempo" maxlength="100" placeholder="Ej. 2 años">
+            </div>
+            <div class="acciones-dialogo">
+                <button type="button" id="btnCancelarEnfermedades" class="boton">Cancelar</button>
+                <button type="submit" class="boton principal">Guardar enfermedades</button>
+            </div>
+        </form>
+    </dialog>
 
     <!-- SCRIPT PARA MOSTRAR LA FECHA -->
     <script>

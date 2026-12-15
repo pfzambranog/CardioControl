@@ -3,8 +3,10 @@
 // Archivo: app.js
 // ==========================================================
 
-let CONFIG = { PACIENTE: "", DOCTOR: "" };
+let CONFIG = { PACIENTE: "", DOCTOR: "", EDAD: null, PESO: null, ESTATURA: null };
 const RUTA_LIMITES          = "assets/js/limites.json";
+const RUTA_DATOS_FIJOS = "assets/js/datos_fijos.json";
+const RUTA_ENFERMEDADES = "assets/js/enfermedades_previas.json";
 const RUTA_LOGO_BASE64            = "assets/images/logo_base64.txt";
 
 let LIMITES = null;
@@ -15,6 +17,9 @@ let registrosLocalesPendientes = [];
 let configuracionLocalPendiente = null;
 let configuracionFirestoreExiste = false;
 let configuracionFirestoreLista = false;
+let enfermedadesPrevias = [];
+let listaEnfermedades = [];
+let enfermedadesFirestoreLista = false;
 let graficoPresion, graficoPulso;
 const { jsPDF } = window.jspdf;
 let eventosAsignados = false;
@@ -27,6 +32,7 @@ let db = null;
 let auth = null;
 let detenerEscuchaRegistros = null;
 let detenerEscuchaConfig = null;
+let detenerEscuchaEnfermedades = null;
 const FIREBASE_CONFIGURACION = {
   apiKey: "AIzaSyBmzYPFA3eveQlCndfelxAt412eX0cbxOg",
   authDomain: "cardioolguita.firebaseapp.com",
@@ -42,6 +48,36 @@ try {
    db = firebase.firestore(app);
 } catch (error) {
    console.error("No se pudo inicializar Firebase:", error);
+}
+
+async function cargarDatosFijosJSON() {
+    try {
+        const respuesta = await fetch(RUTA_DATOS_FIJOS, { cache: "no-store" });
+        if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+        const datos = await respuesta.json();
+        const config = Array.isArray(datos.config) ? datos.config[0] : null;
+        if (!config) return;
+        CONFIG.PACIENTE = config.paciente || CONFIG.PACIENTE;
+        CONFIG.DOCTOR = config.doctor || CONFIG.DOCTOR;
+        CONFIG.EDAD = config.edad ?? null;
+        CONFIG.PESO = config.peso ?? null;
+        CONFIG.ESTATURA = config.estatura ?? null;
+        actualizarCamposEncabezado();
+    } catch (error) {
+        console.warn("No se pudieron cargar los datos fijos:", error);
+    }
+}
+
+async function cargarListaEnfermedades() {
+    try {
+        const respuesta = await fetch(RUTA_ENFERMEDADES, { cache: "no-store" });
+        if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+        const datos = await respuesta.json();
+        listaEnfermedades = Array.isArray(datos.enfermedades) ? datos.enfermedades : [];
+    } catch (error) {
+        listaEnfermedades = ["Diabetes", "Cardiopatías", "Hipertensión", "Otro"];
+        console.warn("No se pudo cargar la lista de enfermedades:", error);
+    }
 }
 
 async function cargarLimitesJSON() {
@@ -110,6 +146,8 @@ document.addEventListener("DOMContentLoaded", async function() {
     mostrarFechaHoy();
     establecerLimitesFecha();
     await cargarLimitesJSON();
+    await cargarDatosFijosJSON();
+    await cargarListaEnfermedades();
     await cargarLogoBase64();
 
     leerRegistrosLocalesPendientes();
@@ -175,6 +213,7 @@ document.addEventListener("DOMContentLoaded", async function() {
         document.getElementById("estadoApp").textContent = `Sesión iniciada: ${user.email}`;
 
         escucharDatosFijosFirestore();
+        escucharEnfermedadesPreviasFirestore();
         asignarEventos();
         escucharRegistrosEnTiempoReal();
     });
@@ -183,8 +222,12 @@ document.addEventListener("DOMContentLoaded", async function() {
 function detenerEscuchaDatosAutorizados() {
     if (detenerEscuchaRegistros) detenerEscuchaRegistros();
     if (detenerEscuchaConfig) detenerEscuchaConfig();
+    if (detenerEscuchaEnfermedades) detenerEscuchaEnfermedades();
     detenerEscuchaRegistros = null;
     detenerEscuchaConfig = null;
+    detenerEscuchaEnfermedades = null;
+    enfermedadesFirestoreLista = false;
+    enfermedadesPrevias = [];
     registrosFirestoreListos = false;
     registros = [];
 }
@@ -314,9 +357,18 @@ function escucharDatosFijosFirestore() {
     detenerEscuchaConfig = db.collection("configuracion").doc("principal").onSnapshot(snapshot => {
         configuracionFirestoreExiste = snapshot.exists;
         configuracionFirestoreLista = true;
-        const datos = snapshot.data() || configuracionLocalPendiente || {};
+        const datos = snapshot.data() || configuracionLocalPendiente || {
+            paciente: CONFIG.PACIENTE,
+            doctor: CONFIG.DOCTOR,
+            edad: CONFIG.EDAD,
+            peso: CONFIG.PESO,
+            estatura: CONFIG.ESTATURA
+        };
         CONFIG.PACIENTE = datos.paciente || "";
         CONFIG.DOCTOR = datos.doctor || "";
+        CONFIG.EDAD = datos.edad ?? null;
+        CONFIG.PESO = datos.peso ?? null;
+        CONFIG.ESTATURA = datos.estatura ?? null;
         actualizarCamposEncabezado();
     }, error => {
         mostrarEstadoApp(`No se pudo cargar la configuración compartida: ${error.message}`);
@@ -335,15 +387,37 @@ function actualizarDatosFijos() {
 
     const nuevoPaciente = document.getElementById("entradaPaciente").value.trim();
     const nuevoDoctor = document.getElementById("entradaDoctor").value.trim();
+    const nuevaEdad = document.getElementById("entradaEdad").value;
+    const nuevoPeso = document.getElementById("entradaPeso").value;
+    const nuevaEstatura = document.getElementById("entradaEstatura").value;
 
     if (!nuevoPaciente) {
         alert("El nombre del paciente no puede estar vacío");
         return;
     }
 
+    const edad = nuevaEdad === "" ? null : Number(nuevaEdad);
+    const peso = nuevoPeso === "" ? null : Number(nuevoPeso);
+    const estatura = nuevaEstatura === "" ? null : Number(nuevaEstatura);
+    if (edad !== null && (!Number.isInteger(edad) || edad < 0 || edad > 120)) {
+        alert("La edad debe estar entre 0 y 120 años.");
+        return;
+    }
+    if (peso !== null && (!Number.isFinite(peso) || peso < 1 || peso > 500)) {
+        alert("El peso debe estar entre 1 y 500 kg.");
+        return;
+    }
+    if (estatura !== null && (!Number.isFinite(estatura) || estatura < 30 || estatura > 250)) {
+        alert("La estatura debe estar entre 30 y 250 cm.");
+        return;
+    }
+
     db.collection("configuracion").doc("principal").set({
         paciente: nuevoPaciente,
-        doctor: nuevoDoctor
+        doctor: nuevoDoctor,
+        edad,
+        peso,
+        estatura
     }).then(() => {
         configuracionFirestoreExiste = true;
         configuracionLocalPendiente = null;
@@ -376,8 +450,128 @@ function leerRegistrosLocalesPendientes() {
 function actualizarCamposEncabezado() {
     const paciente = document.getElementById("entradaPaciente");
     const doctor = document.getElementById("entradaDoctor");
+    const edad = document.getElementById("entradaEdad");
+    const peso = document.getElementById("entradaPeso");
+    const estatura = document.getElementById("entradaEstatura");
     if (paciente) paciente.value = CONFIG.PACIENTE;
     if (doctor) doctor.value = CONFIG.DOCTOR;
+    if (edad) edad.value = CONFIG.EDAD ?? "";
+    if (peso) peso.value = CONFIG.PESO ?? "";
+    if (estatura) estatura.value = CONFIG.ESTATURA ?? "";
+    calcularMostrarIMC();
+}
+
+function calcularIMC(peso, estatura) {
+    const pesoNumero = Number(peso);
+    const estaturaNumero = Number(estatura);
+    if (!pesoNumero || !estaturaNumero) return null;
+    const metros = estaturaNumero / 100;
+    if (metros <= 0) return null;
+    return pesoNumero / (metros * metros);
+}
+
+function calcularMostrarIMC() {
+    const peso = document.getElementById("entradaPeso")?.value;
+    const estatura = document.getElementById("entradaEstatura")?.value;
+    const salida = document.getElementById("salidaIMC");
+    if (!salida) return;
+    const imc = calcularIMC(peso, estatura);
+    salida.textContent = imc === null ? "-" : `${imc.toFixed(1)} kg/m²`;
+}
+
+function escucharEnfermedadesPreviasFirestore() {
+    if (detenerEscuchaEnfermedades) detenerEscuchaEnfermedades();
+    detenerEscuchaEnfermedades = db.collection("enfermedadesPrevias").doc("principal").onSnapshot(snapshot => {
+        const datos = snapshot.data() || {};
+        enfermedadesFirestoreLista = true;
+        enfermedadesPrevias = Array.isArray(datos.enfermedades) ? datos.enfermedades : [];
+        const otras = typeof datos.otras === "string" ? datos.otras : "";
+        const otrasTiempo = typeof datos.otrasTiempo === "string" ? datos.otrasTiempo : "";
+        const otrasCampo = document.getElementById("otrasEnfermedades");
+        if (otrasCampo) otrasCampo.value = otras;
+        const otrasTiempoCampo = document.getElementById("otrasEnfermedadesTiempo");
+        if (otrasTiempoCampo) otrasTiempoCampo.value = otrasTiempo;
+    }, error => {
+        enfermedadesFirestoreLista = false;
+        mostrarEstadoApp(`No se pudieron cargar las enfermedades previas: ${error.message}`);
+    });
+}
+
+function abrirEnfermedadesPrevias() {
+    const dialogo = document.getElementById("dialogoEnfermedades");
+    const cuerpo = document.getElementById("cuerpoEnfermedades");
+    if (!dialogo || !cuerpo) return;
+
+    const escaparHTML = valor => String(valor)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    const seleccionadas = new Map(
+        enfermedadesPrevias.map(item => [String(item.enfermedad || ""), item])
+    );
+    cuerpo.innerHTML = "";
+    listaEnfermedades.filter(nombre => nombre !== "Otro").forEach(nombre => {
+        const seleccion = seleccionadas.get(nombre);
+        const fila = document.createElement("tr");
+        fila.innerHTML = `
+            <td>${escaparHTML(nombre)}</td>
+            <td><input type="checkbox" class="check-enfermedad" data-enfermedad="${escaparHTML(nombre)}" ${seleccion ? "checked" : ""}></td>
+            <td><input type="text" class="tiempo-enfermedad" data-enfermedad="${escaparHTML(nombre)}" maxlength="100" value="${seleccion?.tiempo ? escaparHTML(seleccion.tiempo) : ""}" placeholder="Ej. 5 años"></td>
+        `;
+        cuerpo.appendChild(fila);
+    });
+
+    if (typeof dialogo.showModal === "function") dialogo.showModal();
+    else dialogo.setAttribute("open", "");
+}
+
+function cerrarEnfermedadesPrevias() {
+    const dialogo = document.getElementById("dialogoEnfermedades");
+    if (dialogo?.close) dialogo.close();
+    else dialogo?.removeAttribute("open");
+}
+
+async function guardarEnfermedadesPrevias(event) {
+    event.preventDefault();
+    if (!enfermedadesFirestoreLista) {
+        alert("Espera a que termine la sincronización de enfermedades antes de guardar.");
+        return;
+    }
+
+    const enfermedades = [];
+    let tiempoPendiente = false;
+    document.querySelectorAll(".check-enfermedad").forEach(checkbox => {
+        if (!checkbox.checked) return;
+        const nombre = checkbox.dataset.enfermedad;
+        const tiempo = document.querySelector(`.tiempo-enfermedad[data-enfermedad="${nombre}"]`)?.value.trim() || "";
+        if (!tiempo) tiempoPendiente = true;
+        enfermedades.push({ enfermedad: nombre, tiempo });
+    });
+    if (tiempoPendiente) {
+        alert("Indica el tiempo desde el diagnóstico de cada enfermedad seleccionada.");
+        return;
+    }
+    const otras = document.getElementById("otrasEnfermedades")?.value.trim() || "";
+    const otrasTiempo = document.getElementById("otrasEnfermedadesTiempo")?.value.trim() || "";
+    if (otras && !otrasTiempo) {
+        alert("Indica el tiempo desde el diagnóstico de los otros diagnósticos.");
+        return;
+    }
+
+    try {
+        await db.collection("enfermedadesPrevias").doc("principal").set({
+            enfermedades,
+            otras,
+            otrasTiempo
+        });
+        enfermedadesPrevias = enfermedades;
+        cerrarEnfermedadesPrevias();
+        mostrarEstadoApp("Enfermedades previas guardadas y sincronizadas.");
+    } catch (error) {
+        alert(`No se pudieron guardar las enfermedades previas: ${error.message}`);
+    }
 }
 
 // ===================== EVENTOS =====================
@@ -391,6 +585,11 @@ function asignarEventos() {
     const btnExportar = document.getElementById("btnExportar");
     const btnMigrarLocal = document.getElementById("btnMigrarLocal");
     const btnCerrarSesion = document.getElementById("btnCerrarSesion");
+    const btnEnfermedades = document.getElementById("btnEnfermedadesPrevias");
+    const btnCancelarEnfermedades = document.getElementById("btnCancelarEnfermedades");
+    const formEnfermedades = document.getElementById("formEnfermedades");
+    const peso = document.getElementById("entradaPeso");
+    const estatura = document.getElementById("entradaEstatura");
     
     if (form) form.addEventListener("submit", guardarRegistro);
     if (btnCancelar) btnCancelar.addEventListener("click", limpiarFormulario);
@@ -400,6 +599,11 @@ function asignarEventos() {
     if (btnExportar) btnExportar.addEventListener("click", descargarRespaldo);
     if (btnMigrarLocal) btnMigrarLocal.addEventListener("click", migrarRegistrosLocales);
     if (btnCerrarSesion) btnCerrarSesion.addEventListener("click", cerrarSesion);
+    if (btnEnfermedades) btnEnfermedades.addEventListener("click", abrirEnfermedadesPrevias);
+    if (btnCancelarEnfermedades) btnCancelarEnfermedades.addEventListener("click", cerrarEnfermedadesPrevias);
+    if (formEnfermedades) formEnfermedades.addEventListener("submit", guardarEnfermedadesPrevias);
+    if (peso) peso.addEventListener("input", calcularMostrarIMC);
+    if (estatura) estatura.addEventListener("input", calcularMostrarIMC);
     eventosAsignados = true;
 }
 
@@ -625,6 +829,13 @@ function importarJSON() {
 }
 
 // ===================== RENDERIZAR TABLA (ÚLTIMOS 7 DÍAS) =====================
+function calcularPAM(sistolica, diastolica) {
+    const pas = Number(sistolica);
+    const pad = Number(diastolica);
+    if (!Number.isFinite(pas) || !Number.isFinite(pad)) return null;
+    return (pas + 2 * pad) / 3;
+}
+
 function renderizarTabla() {
     const cuerpo = document.getElementById("cuerpoTabla");
     if (!cuerpo) return;
@@ -649,12 +860,14 @@ function renderizarTabla() {
     
     ordenados.forEach(reg => {
         const fila = document.createElement("tr");
+        const pam = calcularPAM(reg.sistolica, reg.diastolica);
         fila.innerHTML = `
             <td>${reg.fecha}</td>
             <td>${reg.turno}</td>
             <td>${reg.sistolica}</td>
             <td>${reg.diastolica}</td>
             <td>${reg.pulso}</td>
+            <td>${pam === null ? "-" : pam.toFixed(1)}</td>
             <td>
                 <button class="btn-eliminar" onclick="eliminarRegistro('${reg.id}')">Eliminar</button>
             </td>
@@ -663,7 +876,7 @@ function renderizarTabla() {
     });
     
     if (ordenados.length === 0) {
-        cuerpo.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:15px;">Sin registros en los últimos 7 días</td></tr>`;
+        cuerpo.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:15px;">Sin registros en los últimos 7 días</td></tr>`;
     }
 }
 
@@ -892,6 +1105,24 @@ async function generarPDF() {
     doc.text("Doctor:", 16, 46);
     doc.setFont("helvetica", "normal");
     doc.text(`${CONFIG.DOCTOR || "No especificado"}`, 44, 46);
+
+    const imc = calcularIMC(CONFIG.PESO, CONFIG.ESTATURA);
+    doc.setFont("helvetica", "bold");
+    doc.text("Edad:", 110, 38);
+    doc.setFont("helvetica", "normal");
+    doc.text(CONFIG.EDAD !== null ? `${CONFIG.EDAD} años` : "No especificada", 124, 38);
+    doc.setFont("helvetica", "bold");
+    doc.text("Peso:", 110, 46);
+    doc.setFont("helvetica", "normal");
+    doc.text(CONFIG.PESO !== null ? `${CONFIG.PESO} kg` : "No especificado", 124, 46);
+    doc.setFont("helvetica", "bold");
+    doc.text("Estatura:", 170, 38);
+    doc.setFont("helvetica", "normal");
+    doc.text(CONFIG.ESTATURA !== null ? `${CONFIG.ESTATURA} cm` : "No especificada", 190, 38);
+    doc.setFont("helvetica", "bold");
+    doc.text("IMC:", 170, 46);
+    doc.setFont("helvetica", "normal");
+    doc.text(imc === null ? "No especificado" : `${imc.toFixed(1)} kg/m2`, 190, 46);
     
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
