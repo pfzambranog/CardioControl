@@ -51,6 +51,20 @@ los archivos JSON se usan únicamente para importar/exportar respaldos.
 - El índice de masa corporal se calcula como peso (kg) dividido por estatura
   (metros) al cuadrado.
 
+## Publicación de las reglas de Firestore
+
+Después de incorporar cambios a `configuracion` o `enfermedadesPrevias`, publica
+`firestore.rules` en el proyecto `cardioolguita`. Desde Firebase CLI:
+
+```sh
+npx firebase-tools@latest login
+npx firebase-tools@latest deploy --only firestore:rules --project cardioolguita
+```
+
+Si aparece `Missing or insufficient permissions` al guardar el encabezado,
+comprueba primero que las nuevas reglas estén publicadas. Los cambios en
+`firestore.rules` no se despliegan automáticamente al fusionar un pull request.
+
 ## Datos sensibles
 
 Este repositorio es público y actualmente contiene archivos JSON con datos de

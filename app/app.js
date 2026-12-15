@@ -423,7 +423,10 @@ function actualizarDatosFijos() {
         configuracionLocalPendiente = null;
         mostrarEstadoApp("Configuración compartida actualizada.");
     }).catch(error => {
-        alert(`No se pudo guardar la configuración: ${error.message}`);
+        const permisos = error.code === "permission-denied";
+        alert(permisos
+            ? "No se pudo guardar la configuración: las reglas actuales de Firestore no permiten actualizar este documento. Publica las reglas de firestore.rules en Firebase."
+            : `No se pudo guardar la configuración: ${error.message}`);
     });
 }
 
@@ -570,7 +573,10 @@ async function guardarEnfermedadesPrevias(event) {
         cerrarEnfermedadesPrevias();
         mostrarEstadoApp("Enfermedades previas guardadas y sincronizadas.");
     } catch (error) {
-        alert(`No se pudieron guardar las enfermedades previas: ${error.message}`);
+        const permisos = error.code === "permission-denied";
+        alert(permisos
+            ? "No se pudieron guardar las enfermedades previas: las reglas actuales de Firestore no permiten actualizar este documento. Publica las reglas de firestore.rules en Firebase."
+            : `No se pudieron guardar las enfermedades previas: ${error.message}`);
     }
 }
 
