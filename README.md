@@ -48,6 +48,9 @@ los archivos JSON se usan únicamente para importar/exportar respaldos.
 - `assets/js/enfermedades_previas.json` contiene la lista disponible para el
   selector. Las selecciones, tiempos de diagnóstico y otros diagnósticos se
   sincronizan en el documento `enfermedadesPrevias/principal` de Firestore.
+- El diálogo de enfermedades previas permite emitir un PDF con los datos del
+  paciente y los diagnósticos registrados. El reporte mensual repite esos datos
+  y los encabezados de tabla en cada página.
 - El índice de masa corporal se calcula como peso (kg) dividido por estatura
   (metros) al cuadrado.
 

@@ -593,6 +593,7 @@ function asignarEventos() {
     const btnCerrarSesion = document.getElementById("btnCerrarSesion");
     const btnEnfermedades = document.getElementById("btnEnfermedadesPrevias");
     const btnCancelarEnfermedades = document.getElementById("btnCancelarEnfermedades");
+    const btnReporteEnfermedades = document.getElementById("btnReporteEnfermedades");
     const formEnfermedades = document.getElementById("formEnfermedades");
     const peso = document.getElementById("entradaPeso");
     const estatura = document.getElementById("entradaEstatura");
@@ -607,6 +608,7 @@ function asignarEventos() {
     if (btnCerrarSesion) btnCerrarSesion.addEventListener("click", cerrarSesion);
     if (btnEnfermedades) btnEnfermedades.addEventListener("click", abrirEnfermedadesPrevias);
     if (btnCancelarEnfermedades) btnCancelarEnfermedades.addEventListener("click", cerrarEnfermedadesPrevias);
+    if (btnReporteEnfermedades) btnReporteEnfermedades.addEventListener("click", generarReporteEnfermedadesPrevias);
     if (formEnfermedades) formEnfermedades.addEventListener("submit", guardarEnfermedadesPrevias);
     if (peso) peso.addEventListener("input", calcularMostrarIMC);
     if (estatura) estatura.addEventListener("input", calcularMostrarIMC);
@@ -872,8 +874,8 @@ function renderizarTabla() {
             <td>${reg.turno}</td>
             <td>${reg.sistolica}</td>
             <td>${reg.diastolica}</td>
-            <td>${reg.pulso}</td>
             <td>${pam === null ? "-" : pam.toFixed(1)}</td>
+            <td>${reg.pulso}</td>
             <td>
                 <button class="btn-eliminar" onclick="eliminarRegistro('${reg.id}')">Eliminar</button>
             </td>
@@ -1009,6 +1011,116 @@ function dibujarGraficos() {
 
 // ===================== GENERAR PDF =====================
 
+function dibujarEncabezadoReporte(doc, tituloReporte) {
+    if (LOGO_BASE64) {
+        try { doc.addImage(LOGO_BASE64, "JPEG", 16, 10, 35, 15); }
+        catch (error) { console.warn("No se pudo insertar el logotipo:", error); }
+    }
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("CONTROL DE PRESION ARTERIAL", 90, 20);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(`Fecha: ${new Date().toLocaleDateString("es-MX")}`, 230, 15);
+
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.text("Paciente:", 16, 38);
+    doc.setFont("helvetica", "normal");
+    doc.text(CONFIG.PACIENTE || "No especificado", 44, 38, { maxWidth: 58 });
+
+    doc.setFont("helvetica", "bold");
+    doc.text("Doctor:", 16, 46);
+    doc.setFont("helvetica", "normal");
+    doc.text(CONFIG.DOCTOR || "No especificado", 44, 46, { maxWidth: 58 });
+
+    const imc = calcularIMC(CONFIG.PESO, CONFIG.ESTATURA);
+    doc.setFont("helvetica", "bold");
+    doc.text("Edad:", 110, 38);
+    doc.setFont("helvetica", "normal");
+    doc.text(CONFIG.EDAD !== null ? `${CONFIG.EDAD} años` : "No especificada", 124, 38);
+    doc.setFont("helvetica", "bold");
+    doc.text("Peso:", 110, 46);
+    doc.setFont("helvetica", "normal");
+    doc.text(CONFIG.PESO !== null ? `${CONFIG.PESO} kg` : "No especificado", 124, 46);
+    doc.setFont("helvetica", "bold");
+    doc.text("Estatura:", 170, 38);
+    doc.setFont("helvetica", "normal");
+    doc.text(CONFIG.ESTATURA !== null ? `${CONFIG.ESTATURA} cm` : "No especificada", 190, 38);
+    doc.setFont("helvetica", "bold");
+    doc.text("IMC:", 170, 46);
+    doc.setFont("helvetica", "normal");
+    doc.text(imc === null ? "No especificado" : `${imc.toFixed(1)} kg/m2`, 190, 46);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.text(tituloReporte, 16, 60);
+    return 68;
+}
+
+function generarReporteEnfermedadesPrevias() {
+    if (!enfermedadesFirestoreLista) {
+        alert("Espera a que termine la sincronización de enfermedades antes de emitir el reporte.");
+        return;
+    }
+
+    const filas = enfermedadesPrevias.map(item => ({
+        enfermedad: String(item.enfermedad || "Enfermedad"),
+        tiempo: String(item.tiempo || "No indicado")
+    }));
+    const otras = document.getElementById("otrasEnfermedades")?.value.trim() || "";
+    const otrasTiempo = document.getElementById("otrasEnfermedadesTiempo")?.value.trim() || "";
+    if (otras) filas.push({ enfermedad: `Otros: ${otras}`, tiempo: otrasTiempo || "No indicado" });
+
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const anchoEnfermedad = 145;
+    const anchoTiempo = 120;
+    const altoPagina = doc.internal.pageSize.getHeight();
+    let y = dibujarEncabezadoReporte(doc, "REPORTE DE ENFERMEDADES PREVIAS");
+
+    const dibujarCabeceraTabla = () => {
+        doc.setFillColor(30, 58, 95);
+        doc.setDrawColor(255, 255, 255);
+        doc.rect(16, y, anchoEnfermedad, 10, "FD");
+        doc.rect(16 + anchoEnfermedad, y, anchoTiempo, 10, "FD");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(255, 255, 255);
+        doc.text("Enfermedad o diagnóstico", 18, y + 6.5);
+        doc.text("Tiempo desde el diagnóstico", 18 + anchoEnfermedad, y + 6.5);
+        doc.setTextColor(0, 0, 0);
+        y += 10;
+    };
+
+    dibujarCabeceraTabla();
+    if (!filas.length) filas.push({ enfermedad: "Sin enfermedades previas registradas", tiempo: "-" });
+
+    filas.forEach(fila => {
+        const lineasEnfermedad = doc.splitTextToSize(fila.enfermedad, anchoEnfermedad - 6);
+        const lineasTiempo = doc.splitTextToSize(fila.tiempo, anchoTiempo - 6);
+        const altoFila = Math.max(10, Math.max(lineasEnfermedad.length, lineasTiempo.length) * 5 + 4);
+        if (y + altoFila > altoPagina - 15) {
+            doc.addPage();
+            y = dibujarEncabezadoReporte(doc, "REPORTE DE ENFERMEDADES PREVIAS");
+            dibujarCabeceraTabla();
+        }
+
+        doc.setDrawColor(100, 120, 140);
+        doc.rect(16, y, anchoEnfermedad, altoFila);
+        doc.rect(16 + anchoEnfermedad, y, anchoTiempo, altoFila);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.text(lineasEnfermedad, 19, y + 6);
+        doc.text(lineasTiempo, 19 + anchoEnfermedad, y + 6);
+        y += altoFila;
+    });
+
+    doc.save("reporte-enfermedades-previas.pdf");
+}
+
 async function generarPDF() {
     if (!registrosFirestoreListos) {
         alert("Espera a que termine la sincronización con Firebase antes de emitir el reporte.");
@@ -1080,61 +1192,9 @@ async function generarPDF() {
     const statsDia = calcular(todosValores.diastolica);
     const statsPul = calcular(todosValores.pulso);
     
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-    if (LOGO_BASE64) {
-        try { doc.addImage(LOGO_BASE64, "JPEG", 16, 10, 35, 15); }
-        catch (error) { console.warn("No se pudo insertar el logotipo:", error); }
-    }
-    
-    doc.setFontSize(16);
-    doc.setFont("helvetica", "bold");
-    doc.text("", 14, 15);
-
-    // --- ENCABEZADO CON LOGO (cargado desde archivo externo) ---
-	  
-
-
-    doc.setFontSize(18);
-    doc.text("CONTROL DE PRESION ARTERIAL", 90, 20);
-    
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "normal");
-    const fechaGeneracion = new Date().toLocaleDateString('es-MX');
-    doc.text(`Fecha: ${fechaGeneracion}`, 230, 15);
-    
-    doc.setFont("helvetica", "bold");
-    doc.text("Paciente:", 16, 38);
-    doc.setFont("helvetica", "normal");
-    doc.text(`${CONFIG.PACIENTE || "No especificado"}`, 44, 38);
-    
-    doc.setFont("helvetica", "bold");
-    doc.text("Doctor:", 16, 46);
-    doc.setFont("helvetica", "normal");
-    doc.text(`${CONFIG.DOCTOR || "No especificado"}`, 44, 46);
-
-    const imc = calcularIMC(CONFIG.PESO, CONFIG.ESTATURA);
-    doc.setFont("helvetica", "bold");
-    doc.text("Edad:", 110, 38);
-    doc.setFont("helvetica", "normal");
-    doc.text(CONFIG.EDAD !== null ? `${CONFIG.EDAD} años` : "No especificada", 124, 38);
-    doc.setFont("helvetica", "bold");
-    doc.text("Peso:", 110, 46);
-    doc.setFont("helvetica", "normal");
-    doc.text(CONFIG.PESO !== null ? `${CONFIG.PESO} kg` : "No especificado", 124, 46);
-    doc.setFont("helvetica", "bold");
-    doc.text("Estatura:", 170, 38);
-    doc.setFont("helvetica", "normal");
-    doc.text(CONFIG.ESTATURA !== null ? `${CONFIG.ESTATURA} cm` : "No especificada", 190, 38);
-    doc.setFont("helvetica", "bold");
-    doc.text("IMC:", 170, 46);
-    doc.setFont("helvetica", "normal");
-    doc.text(imc === null ? "No especificado" : `${imc.toFixed(1)} kg/m2`, 190, 46);
-    
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text(`Reporte: ${nombreMes} de ${anioSeleccionado}`, 16, 60);
-    
-     let y = 68;
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const tituloReporte = `Reporte: ${nombreMes} de ${anioSeleccionado}`;
+    let y = dibujarEncabezadoReporte(doc, tituloReporte);
 
     const inicioX = 16;
     const anchoFecha = 22;
@@ -1156,7 +1216,7 @@ async function generarPDF() {
         ["Mañana", "Tarde", "Noche"].forEach((turno, i) => {
             const x = 38 + i * 66;
             celda(x, posY, 66, 10, turno, [30, 58, 95]);
-            ["Sistólica", "Diastólica", "Pulso"].forEach((campo, j) => {
+            ["Sistólica", "Diastólica", "Pulsaciones"].forEach((campo, j) => {
                 celda(x + j * 22, posY + 10, 22, 10, campo, [45, 75, 115]);
             });
         });
@@ -1175,7 +1235,8 @@ async function generarPDF() {
     for (let dia = 1; dia <= ultimoDia; dia++) {
         if (y + altoFila > 190) {
             doc.addPage();
-            y = dibujarEncabezadoTabla(20);
+            y = dibujarEncabezadoReporte(doc, tituloReporte);
+            y = dibujarEncabezadoTabla(y);
         }
         
         const fechaStr = `${anioSeleccionado}-${String(mesSeleccionado).padStart(2,'0')}-${String(dia).padStart(2,'0')}`;
@@ -1228,7 +1289,8 @@ async function generarPDF() {
     });
     if (y + 47 > 200) {
         doc.addPage();
-        y = 20;
+        y = dibujarEncabezadoReporte(doc, tituloReporte);
+        y = dibujarEncabezadoTabla(y);
     }
     y += 3;
     doc.setFont("helvetica", "bold");

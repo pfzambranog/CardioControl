@@ -94,7 +94,7 @@
                         <input type="number" id="diastolica" min="30" max="150" required>
                     </div>
                     <div class="campo-grupo">
-                        <label>Pulso (30 - 220)</label>
+                        <label>Pulsaciones (30 - 220)</label>
                         <input type="number" id="pulso" min="30" max="220" required>
                     </div>
                 </div>
@@ -160,13 +160,13 @@
             <div class="cuadro-estadisticas">
                 <div><span>Promedio Sistólica:</span> <strong id="promSis">0</strong></div>
                 <div><span>Promedio Diastólica:</span> <strong id="promDia">0</strong></div>
-                <div><span>Promedio Pulso:</span> <strong id="promPul">0</strong></div>
+                <div><span>Promedio Pulsaciones:</span> <strong id="promPul">0</strong></div>
                 <div><span>Máximo Sistólica:</span> <strong id="maxSis">0</strong></div>
                 <div><span>Máximo Diastólica:</span> <strong id="maxDia">0</strong></div>
-                <div><span>Máximo Pulso:</span> <strong id="maxPul">0</strong></div>
+                <div><span>Máximo Pulsaciones:</span> <strong id="maxPul">0</strong></div>
                 <div><span>Mínimo Sistólica:</span> <strong id="minSis">0</strong></div>
                 <div><span>Mínimo Diastólica:</span> <strong id="minDia">0</strong></div>
-                <div><span>Mínimo Pulso:</span> <strong id="minPul">0</strong></div>
+                <div><span>Mínimo Pulsaciones:</span> <strong id="minPul">0</strong></div>
             </div>
         </section>
 
@@ -181,8 +181,8 @@
                             <th>Turno</th>
                             <th>Sistólica</th>
                             <th>Diastólica</th>
-                            <th>Pulso</th>
                             <th>PAM</th>
+                            <th>Pulsaciones</th>
                             <th>Acción</th>
                         </tr>
                     </thead>
@@ -226,6 +226,7 @@
             </div>
             <div class="acciones-dialogo">
                 <button type="button" id="btnCancelarEnfermedades" class="boton">Cancelar</button>
+                <button type="button" id="btnReporteEnfermedades" class="boton">Emitir reporte</button>
                 <button type="submit" class="boton principal">Guardar enfermedades</button>
             </div>
         </form>
