@@ -31,14 +31,12 @@ Firestore almacenan los datos compartidos.
    sesión acepta Google o correo/contraseña, pero Firestore solo permite leer
    sus propios documentos de autorización y las cuentas activas pueden acceder
    a los datos compartidos.
-6. Abre la página, inicia sesión con Google o correo/contraseña y usa
-   **Migrar datos guardados en este navegador** en cada dispositivo que tenga
-   registros locales pendientes. Los respaldos JSON se pueden cargar con
-   **Cargar respaldo**.
+6. Abre la página e inicia sesión con Google o correo/contraseña. Las opciones de
+   importar, exportar y migrar respaldos se mantienen temporalmente ocultas en la
+   interfaz.
 
 La aplicación solo muestra los datos después de autenticar una cuenta autorizada.
-Los registros, eliminaciones y cambios de configuración se guardan en Firestore;
-los archivos JSON se usan únicamente para importar/exportar respaldos.
+Los registros, eliminaciones y cambios de configuración se guardan en Firestore.
 
 ## Dashboard y reportes
 
