@@ -144,6 +144,7 @@ async function cargarLogoBase64() {
 	
 document.addEventListener("DOMContentLoaded", async function() {
     mostrarFechaHoy();
+    establecerFechaBaseCalculo();
     establecerLimitesFecha();
     await cargarLimitesJSON();
     await cargarDatosFijosJSON();
@@ -595,6 +596,7 @@ function asignarEventos() {
     const btnCancelarEnfermedades = document.getElementById("btnCancelarEnfermedades");
     const btnReporteEnfermedades = document.getElementById("btnReporteEnfermedades");
     const formEnfermedades = document.getElementById("formEnfermedades");
+    const fechaBaseCalculo = document.getElementById("fechaBaseCalculo");
     const peso = document.getElementById("entradaPeso");
     const estatura = document.getElementById("entradaEstatura");
     
@@ -602,10 +604,11 @@ function asignarEventos() {
     if (btnCancelar) btnCancelar.addEventListener("click", limpiarFormulario);
     if (btnPDF) btnPDF.addEventListener("click", () => {
         generarPDF().catch(error => {
-            console.error("No se pudo emitir el reporte mensual:", error);
+            console.error("No se pudo emitir el reporte semanal:", error);
             alert(`No se pudo emitir el reporte de presión arterial: ${error.message}`);
         });
     });
+    if (fechaBaseCalculo) fechaBaseCalculo.addEventListener("change", actualizarDashboard);
     if (btnActualizar) btnActualizar.addEventListener("click", actualizarDatosFijos);
     if (btnImportar) btnImportar.addEventListener("click", importarJSON);
     if (btnExportar) btnExportar.addEventListener("click", descargarRespaldo);
@@ -681,9 +684,7 @@ function escucharRegistrosEnTiempoReal() {
     detenerEscuchaRegistros = db.collection("registros").orderBy("fecha", "desc").onSnapshot(snapshot => {
         registros = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         registrosFirestoreListos = true;
-        renderizarTabla();
-        calcularEstadisticasSemana();
-        dibujarGraficos();
+        actualizarDashboard();
     }, error => {
         mostrarEstadoApp(`No se pudieron sincronizar los registros: ${error.message}`);
     });
@@ -856,48 +857,82 @@ function calcularPAM(sistolica, diastolica) {
     return (pas + 2 * pad) / 3;
 }
 
-function renderizarTabla() {
+function fechaLocalISO(fecha = new Date()) {
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const dia = String(fecha.getDate()).padStart(2, "0");
+    return `${anio}-${mes}-${dia}`;
+}
+
+function establecerFechaBaseCalculo() {
+    const campo = document.getElementById("fechaBaseCalculo");
+    if (campo && !campo.value) campo.value = fechaLocalISO();
+}
+
+function desplazarFecha(fechaISO, dias) {
+    const [anio, mes, dia] = fechaISO.split("-").map(Number);
+    const fecha = new Date(anio, mes - 1, dia);
+    fecha.setDate(fecha.getDate() + dias);
+    return fechaLocalISO(fecha);
+}
+
+function obtenerFechaBaseCalculo() {
+    return document.getElementById("fechaBaseCalculo")?.value || fechaLocalISO();
+}
+
+function obtenerRegistrosSemana() {
+    const fechaBase = obtenerFechaBaseCalculo();
+    const fechaInicio = desplazarFecha(fechaBase, -6);
+    return registros.filter(registro =>
+        registro.fecha >= fechaInicio && registro.fecha <= fechaBase
+    );
+}
+
+function actualizarDashboard() {
+    const registrosSemana = obtenerRegistrosSemana();
+    const sinDatos = registrosSemana.length === 0;
+    document.getElementById("mensajeDashboard").hidden = !sinDatos;
+    document.getElementById("dashboardGraficos").hidden = sinDatos;
+    document.getElementById("estadisticasSemana").hidden = sinDatos;
+    document.getElementById("consultaRegistros").hidden = sinDatos;
+
+    renderizarTabla(registrosSemana);
+    calcularEstadisticasSemana(registrosSemana);
+    dibujarGraficos(registrosSemana);
+}
+
+function renderizarTabla(registrosSemana) {
     const cuerpo = document.getElementById("cuerpoTabla");
     if (!cuerpo) return;
     cuerpo.innerHTML = "";
-    
-    const hoy = new Date();
-    const hace7Dias = new Date(hoy);
-    hace7Dias.setDate(hoy.getDate() - 7);
-    hace7Dias.setHours(0, 0, 0, 0);
-    
-    const registrosSemana = registros.filter(r => {
-        const fechaRegistro = new Date(r.fecha);
-        return fechaRegistro >= hace7Dias;
-    });
-    
+
     const ordenados = [...registrosSemana].sort((a, b) => {
-        const fechaDiff = new Date(a.fecha) - new Date(b.fecha);
+        const fechaDiff = a.fecha.localeCompare(b.fecha);
         if (fechaDiff !== 0) return fechaDiff;
-        const ordenTurno = { "Mañana": 1, "Tarde": 2, "Noche": 3 };
-        return (ordenTurno[a.turno] || 0) - (ordenTurno[b.turno] || 0);
+        const ordenTurno = { manana: 1, tarde: 2, noche: 3 };
+        const turnoA = a.turno.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const turnoB = b.turno.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        return (ordenTurno[turnoA] || 0) - (ordenTurno[turnoB] || 0);
     });
-    
+
     ordenados.forEach(reg => {
         const fila = document.createElement("tr");
         const pam = calcularPAM(reg.sistolica, reg.diastolica);
-        fila.innerHTML = `
-            <td>${reg.fecha}</td>
-            <td>${reg.turno}</td>
-            <td>${reg.sistolica}</td>
-            <td>${reg.diastolica}</td>
-            <td>${pam === null ? "-" : pam.toFixed(1)}</td>
-            <td>${reg.pulso}</td>
-            <td>
-                <button class="btn-eliminar" onclick="eliminarRegistro('${reg.id}')">Eliminar</button>
-            </td>
-        `;
+        [reg.fecha, reg.turno, reg.sistolica, reg.diastolica,
+            pam === null ? "-" : pam.toFixed(1), reg.pulso].forEach(valor => {
+            const celda = document.createElement("td");
+            celda.textContent = String(valor);
+            fila.appendChild(celda);
+        });
+        const celdaAccion = document.createElement("td");
+        const botonEliminar = document.createElement("button");
+        botonEliminar.className = "btn-eliminar";
+        botonEliminar.textContent = "Eliminar";
+        botonEliminar.addEventListener("click", () => window.eliminarRegistro(reg.id));
+        celdaAccion.appendChild(botonEliminar);
+        fila.appendChild(celdaAccion);
         cuerpo.appendChild(fila);
     });
-    
-    if (ordenados.length === 0) {
-        cuerpo.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:15px;">Sin registros en los últimos 7 días</td></tr>`;
-    }
 }
 
 
@@ -916,61 +951,47 @@ window.eliminarRegistro = function(id) {
 
 
 // ===================== CALCULAR ESTADISTICAS =====================
-function calcularEstadisticasSemana() {
-    const hoy = new Date();
-    const hace7Dias = new Date(hoy);
-    hace7Dias.setDate(hoy.getDate() - 7);
-    
-    const registrosSemana = registros.filter(r => new Date(r.fecha) >= hace7Dias);
-    
-    if (registrosSemana.length === 0) {
-        document.getElementById("promSis").textContent = "0";
-        document.getElementById("promDia").textContent = "0";
-        document.getElementById("promPul").textContent = "0";
-        document.getElementById("maxSis").textContent = "0";
-        document.getElementById("maxDia").textContent = "0";
-        document.getElementById("maxPul").textContent = "0";
-        document.getElementById("minSis").textContent = "0";
-        document.getElementById("minDia").textContent = "0";
-        document.getElementById("minPul").textContent = "0";
+function calcularEstadisticasSemana(registrosSemana) {
+    if (!registrosSemana.length) {
+        ["promSis", "promDia", "promPul", "maxSis", "maxDia", "maxPul",
+            "minSis", "minDia", "minPul"].forEach(id => {
+            document.getElementById(id).textContent = "0";
+        });
         return;
     }
-    
+
     const sumSis = registrosSemana.reduce((s, r) => s + r.sistolica, 0);
     const sumDia = registrosSemana.reduce((s, r) => s + r.diastolica, 0);
     const sumPul = registrosSemana.reduce((s, r) => s + r.pulso, 0);
-    
+
     document.getElementById("promSis").textContent = Math.round(sumSis / registrosSemana.length);
     document.getElementById("promDia").textContent = Math.round(sumDia / registrosSemana.length);
     document.getElementById("promPul").textContent = Math.round(sumPul / registrosSemana.length);
-    
+
     document.getElementById("maxSis").textContent = Math.max(...registrosSemana.map(r => r.sistolica));
     document.getElementById("maxDia").textContent = Math.max(...registrosSemana.map(r => r.diastolica));
     document.getElementById("maxPul").textContent = Math.max(...registrosSemana.map(r => r.pulso));
-    
+
     document.getElementById("minSis").textContent = Math.min(...registrosSemana.map(r => r.sistolica));
     document.getElementById("minDia").textContent = Math.min(...registrosSemana.map(r => r.diastolica));
     document.getElementById("minPul").textContent = Math.min(...registrosSemana.map(r => r.pulso));
 }
 
 // ===================== GRAFICOS =====================
-function dibujarGraficos() {
-    const hoy = new Date();
-    const hace7Dias = new Date(hoy);
-    hace7Dias.setDate(hoy.getDate() - 6);
-    
+function dibujarGraficos(registrosSemana) {
+    const fechaBase = obtenerFechaBaseCalculo();
     const etiquetas = [];
     const datosSis = [];
     const datosDia = [];
     const datosPul = [];
-    
+
     for (let i = 0; i < 7; i++) {
-        const fecha = new Date(hoy);
-        fecha.setDate(hoy.getDate() - 6 + i);
-        const fechaStr = fecha.toISOString().split('T')[0];
+        const fechaStr = desplazarFecha(fechaBase, i - 6);
+        const [anio, mes, dia] = fechaStr.split("-").map(Number);
+        const fecha = new Date(anio, mes - 1, dia);
         etiquetas.push(fecha.toLocaleDateString('es-MX', { weekday: 'short' }));
-        
-        const registrosDia = registros.filter(r => r.fecha === fechaStr);
+
+        const registrosDia = registrosSemana.filter(r => r.fecha === fechaStr);
         if (registrosDia.length > 0) {
             datosSis.push(Math.max(...registrosDia.map(r => r.sistolica)));
             datosDia.push(Math.max(...registrosDia.map(r => r.diastolica)));
@@ -981,10 +1002,16 @@ function dibujarGraficos() {
             datosPul.push(null);
         }
     }
-    
+
     if (graficoPresion) graficoPresion.destroy();
     if (graficoPulso) graficoPulso.destroy();
-    
+
+    if (!registrosSemana.length) {
+        graficoPresion = null;
+        graficoPulso = null;
+        return;
+    }
+
     const ctx1 = document.getElementById("graficoPresion").getContext("2d");
     graficoPresion = new Chart(ctx1, {
         type: "bar",
@@ -1002,7 +1029,7 @@ function dibujarGraficos() {
             }
         }
     });
-    
+
     const ctx2 = document.getElementById("graficoPulso").getContext("2d");
     graficoPulso = new Chart(ctx2, {
         type: "bar",
@@ -1133,7 +1160,7 @@ function generarReporteEnfermedadesPrevias() {
     doc.save("reporte-enfermedades-previas.pdf");
 }
 
-async function generarPDF() {
+async function generarPDFMensual() {
     if (!registrosFirestoreListos) {
         alert("Espera a que termine la sincronización con Firebase antes de emitir el reporte.");
         return;
@@ -1346,6 +1373,178 @@ async function generarPDF() {
     doc.save(`reporte-${nombreMes}-${anioSeleccionado}.pdf`);
 
 
+}
+
+function insertarGraficoPDF(doc, id, x, y, ancho, alto) {
+    const canvas = document.getElementById(id);
+    if (!canvas) throw new Error(`No se encontró el gráfico ${id}.`);
+    const imagen = canvas.toDataURL("image/png");
+    const dimensiones = doc.getImageProperties(imagen);
+    const escala = Math.min(ancho / dimensiones.width, alto / dimensiones.height);
+    const anchoImagen = dimensiones.width * escala;
+    const altoImagen = dimensiones.height * escala;
+    doc.addImage(imagen, "PNG", x + (ancho - anchoImagen) / 2,
+        y + (alto - altoImagen) / 2, anchoImagen, altoImagen);
+}
+
+function escribirPieDePagina(doc) {
+    const totalPaginas = doc.getNumberOfPages();
+    const anchoPagina = doc.internal.pageSize.getWidth();
+    const altoPagina = doc.internal.pageSize.getHeight();
+    for (let pagina = 1; pagina <= totalPaginas; pagina++) {
+        doc.setPage(pagina);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(80, 80, 80);
+        doc.text(`Página ${pagina} de ${totalPaginas}`, anchoPagina - 16,
+            altoPagina - 7, { align: "right" });
+    }
+}
+
+async function generarPDF() {
+    if (!registrosFirestoreListos) {
+        alert("Espera a que termine la sincronización con Firebase antes de emitir el reporte.");
+        return;
+    }
+    const registrosSemana = obtenerRegistrosSemana();
+    if (!registrosSemana.length) return;
+
+    try {
+        const fechaBase = obtenerFechaBaseCalculo();
+        const rangoFecha = `${desplazarFecha(fechaBase, -6)} al ${fechaBase}`;
+        const tituloReporte = "REPORTE SEMANAL";
+        const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+        const mediciones = [
+            registrosSemana.map(registro => registro.sistolica),
+            registrosSemana.map(registro => registro.diastolica),
+            registrosSemana.map(registro => registro.pulso)
+        ];
+        const metricas = mediciones.map(valores => ({
+            promedio: Math.round(valores.reduce((suma, valor) => suma + valor, 0) / valores.length),
+            maximo: Math.max(...valores),
+            minimo: Math.min(...valores)
+        }));
+
+        dibujarEncabezadoReporte(doc, tituloReporte);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.text(`Periodo: ${rangoFecha}`, 16, 73);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.text("Presión Arterial (Máximos Diarios)", 16, 79);
+        doc.text("Pulsaciones (Máximos Diarios)", 151, 79);
+        insertarGraficoPDF(doc, "graficoPresion", 16, 81, 130, 62);
+        insertarGraficoPDF(doc, "graficoPulso", 151, 81, 130, 62);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.setTextColor(30, 58, 95);
+        doc.text("ESTADÍSTICAS DE LA SEMANA", 16, 151);
+        const xInicio = 16;
+        const yInicio = 155;
+        const anchoEtiqueta = 45;
+        const anchoColumna = 73;
+        const altoFila = 8;
+        const encabezados = ["", "Sistólica", "Diastólica", "Pulsaciones"];
+        encabezados.forEach((texto, indice) => {
+            const x = indice === 0 ? xInicio : xInicio + anchoEtiqueta + (indice - 1) * anchoColumna;
+            const ancho = indice === 0 ? anchoEtiqueta : anchoColumna;
+            doc.setFillColor(30, 58, 95);
+            doc.setDrawColor(255, 255, 255);
+            doc.rect(x, yInicio, ancho, altoFila, "FD");
+            doc.setTextColor(255, 255, 255);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(9);
+            if (texto) doc.text(texto, x + ancho / 2, yInicio + 5.5, { align: "center" });
+        });
+
+        [["Promedio", "promedio"], ["Máximo", "maximo"], ["Mínimo", "minimo"]]
+            .forEach(([etiqueta, tipo], indiceFila) => {
+                const y = yInicio + altoFila * (indiceFila + 1);
+                [etiqueta, ...metricas.map(metrica => metrica[tipo])]
+                    .forEach((texto, indiceColumna) => {
+                        const x = indiceColumna === 0 ? xInicio :
+                            xInicio + anchoEtiqueta + (indiceColumna - 1) * anchoColumna;
+                        const ancho = indiceColumna === 0 ? anchoEtiqueta : anchoColumna;
+                        doc.setFillColor(234, 242, 251);
+                        doc.setDrawColor(100, 120, 140);
+                        doc.rect(x, y, ancho, altoFila, "FD");
+                        doc.setTextColor(20, 42, 70);
+                        doc.setFont("helvetica", indiceColumna === 0 ? "bold" : "normal");
+                        doc.setFontSize(9);
+                        doc.text(String(texto), x + ancho / 2, y + 5.5, { align: "center" });
+                    });
+            });
+
+        const anchosColumnas = [48, 42, 40, 40, 38, 48];
+        const dibujarEncabezadoRegistros = () => {
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(14);
+            doc.setTextColor(30, 58, 95);
+            doc.text("CONSULTA DE REGISTROS", 16, 80);
+            const encabezadosTabla = ["Fecha", "Turno", "Sistólica", "Diastólica", "PAM", "Pulsaciones"];
+            let x = 16;
+            encabezadosTabla.forEach((texto, indice) => {
+                doc.setFillColor(30, 58, 95);
+                doc.setDrawColor(255, 255, 255);
+                doc.rect(x, 84, anchosColumnas[indice], 9, "FD");
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(9);
+                doc.setTextColor(255, 255, 255);
+                doc.text(texto, x + anchosColumnas[indice] / 2, 90, { align: "center" });
+                x += anchosColumnas[indice];
+            });
+            return 93;
+        };
+
+        doc.addPage();
+        dibujarEncabezadoReporte(doc, tituloReporte);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.setTextColor(0, 0, 0);
+        doc.text(`Periodo: ${rangoFecha}`, 16, 73);
+        let y = dibujarEncabezadoRegistros();
+        const ordenados = [...registrosSemana].sort((a, b) => {
+            const fechaDiff = a.fecha.localeCompare(b.fecha);
+            if (fechaDiff !== 0) return fechaDiff;
+            const ordenTurno = { manana: 1, tarde: 2, noche: 3 };
+            const turnoA = a.turno.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+            const turnoB = b.turno.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+            return (ordenTurno[turnoA] || 0) - (ordenTurno[turnoB] || 0);
+        });
+        for (const registro of ordenados) {
+            if (y + 8 > doc.internal.pageSize.getHeight() - 14) {
+                doc.addPage();
+                dibujarEncabezadoReporte(doc, tituloReporte);
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(10);
+                doc.setTextColor(0, 0, 0);
+                doc.text(`Periodo: ${rangoFecha}`, 16, 73);
+                y = dibujarEncabezadoRegistros();
+            }
+            const fecha = registro.fecha.split("-").reverse().join("/");
+            const pam = calcularPAM(registro.sistolica, registro.diastolica);
+            const celdas = [fecha, registro.turno, registro.sistolica, registro.diastolica,
+                pam === null ? "-" : pam.toFixed(1), registro.pulso];
+            let x = 16;
+            celdas.forEach((texto, indice) => {
+                doc.setDrawColor(100, 120, 140);
+                doc.setTextColor(0, 0, 0);
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(9);
+                doc.rect(x, y, anchosColumnas[indice], 8);
+                doc.text(String(texto), x + anchosColumnas[indice] / 2, y + 5.5, { align: "center" });
+                x += anchosColumnas[indice];
+            });
+            y += 8;
+        }
+
+        escribirPieDePagina(doc);
+        doc.save(`reporte-semanal-${fechaBase}.pdf`);
+    } catch (error) {
+        console.error("No se pudo generar el reporte semanal:", error);
+        alert(`No se pudo generar el reporte semanal: ${error.message}`);
+    }
 }
 
 function obtenerColorMedicion(valor, limites, colorNormal = "#22c55e") {
