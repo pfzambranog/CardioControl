@@ -600,7 +600,12 @@ function asignarEventos() {
     
     if (form) form.addEventListener("submit", guardarRegistro);
     if (btnCancelar) btnCancelar.addEventListener("click", limpiarFormulario);
-    if (btnPDF) btnPDF.addEventListener("click", generarPDF);
+    if (btnPDF) btnPDF.addEventListener("click", () => {
+        generarPDF().catch(error => {
+            console.error("No se pudo emitir el reporte mensual:", error);
+            alert(`No se pudo emitir el reporte de presión arterial: ${error.message}`);
+        });
+    });
     if (btnActualizar) btnActualizar.addEventListener("click", actualizarDatosFijos);
     if (btnImportar) btnImportar.addEventListener("click", importarJSON);
     if (btnExportar) btnExportar.addEventListener("click", descargarRespaldo);
@@ -608,7 +613,14 @@ function asignarEventos() {
     if (btnCerrarSesion) btnCerrarSesion.addEventListener("click", cerrarSesion);
     if (btnEnfermedades) btnEnfermedades.addEventListener("click", abrirEnfermedadesPrevias);
     if (btnCancelarEnfermedades) btnCancelarEnfermedades.addEventListener("click", cerrarEnfermedadesPrevias);
-    if (btnReporteEnfermedades) btnReporteEnfermedades.addEventListener("click", generarReporteEnfermedadesPrevias);
+    if (btnReporteEnfermedades) btnReporteEnfermedades.addEventListener("click", () => {
+        try {
+            generarReporteEnfermedadesPrevias();
+        } catch (error) {
+            console.error("No se pudo emitir el reporte de enfermedades previas:", error);
+            alert(`No se pudo emitir el reporte de enfermedades previas: ${error.message}`);
+        }
+    });
     if (formEnfermedades) formEnfermedades.addEventListener("submit", guardarEnfermedadesPrevias);
     if (peso) peso.addEventListener("input", calcularMostrarIMC);
     if (estatura) estatura.addEventListener("input", calcularMostrarIMC);
