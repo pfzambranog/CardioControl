@@ -608,7 +608,7 @@ function asignarEventos() {
             alert(`No se pudo emitir el reporte de presión arterial: ${error.message}`);
         });
     });
-    if (fechaBaseCalculo) fechaBaseCalculo.addEventListener("change", actualizarDashboard);
+    if (fechaBaseCalculo) fechaBaseCalculo.addEventListener("input", actualizarDashboard);
     if (btnActualizar) btnActualizar.addEventListener("click", actualizarDatosFijos);
     if (btnImportar) btnImportar.addEventListener("click", importarJSON);
     if (btnExportar) btnExportar.addEventListener("click", descargarRespaldo);
