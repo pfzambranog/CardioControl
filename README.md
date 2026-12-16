@@ -49,6 +49,8 @@ los archivos JSON se usan únicamente para importar/exportar respaldos.
 - **Emitir reporte** genera un PDF con los gráficos, las estadísticas semanales y
   los registros consultados. Conserva el encabezado del reporte e incluye la
   numeración de páginas.
+- **Emitir mensual** genera el reporte mensual por turnos con su resumen y número
+  de página. Los selectores de mes y año comienzan en el periodo actual.
 
 ## Datos fijos y enfermedades previas
 
@@ -58,7 +60,8 @@ los archivos JSON se usan únicamente para importar/exportar respaldos.
 - `assets/js/enfermedades_previas.json` contiene la lista disponible para el
   selector. Las selecciones, tiempos de diagnóstico y otros diagnósticos se
   sincronizan en el documento `enfermedadesPrevias/principal` de Firestore.
-- El acceso a enfermedades previas está oculto temporalmente en la interfaz.
+- El botón **Enfermedades previas** abre el formulario para consultar y actualizar
+  los diagnósticos del paciente.
 - El índice de masa corporal se calcula como peso (kg) dividido por estatura
   (metros) al cuadrado.
 

@@ -61,7 +61,7 @@
                 <output id="salidaIMC" class="campo-imc">-</output>
                 <button type="button" id="btnActualizarDatos" class="boton-pequeno">Actualizar</button>
                 <button type="button" id="btnCerrarSesion" class="boton-pequeno">Cerrar sesión</button>
-                <button type="button" id="btnEnfermedadesPrevias" class="boton-pequeno" hidden>Enfermedades previas</button>
+                <button type="button" id="btnEnfermedadesPrevias" class="boton-pequeno">Enfermedades previas</button>
             </div>
             <p id="estadoApp" class="estado-app" role="status"></p>
         </header>
@@ -106,7 +106,29 @@
                         <button type="submit" class="boton principal">Guardar</button>
                         <button type="button" id="btnCancelar" class="boton">Cancelar</button>
                     </div>
-
+                    <div class="columna-reporte">
+                        <h4>REPORTE MENSUAL</h4>
+                        <div class="fila-reporte-controles">
+                            <label for="reporteMes">Mes:</label>
+                            <select id="reporteMes">
+                                <option value="1">Enero</option>
+                                <option value="2">Febrero</option>
+                                <option value="3">Marzo</option>
+                                <option value="4">Abril</option>
+                                <option value="5">Mayo</option>
+                                <option value="6">Junio</option>
+                                <option value="7">Julio</option>
+                                <option value="8">Agosto</option>
+                                <option value="9">Septiembre</option>
+                                <option value="10">Octubre</option>
+                                <option value="11">Noviembre</option>
+                                <option value="12">Diciembre</option>
+                            </select>
+                            <label for="reporteAnio">Año:</label>
+                            <input type="number" id="reporteAnio" min="1900" max="9999">
+                            <button type="button" id="btnGenerarPDFMensual" class="boton principal">Emitir mensual</button>
+                        </div>
+                    </div>
                 </div>
 
             </form>
@@ -231,6 +253,6 @@
     });
     </script>
 
-    <script src="app/app.js?v=20261216-2"></script>
+    <script src="app/app.js?v=20261216-3"></script>
 </body>
 </html>

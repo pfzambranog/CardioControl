@@ -145,6 +145,7 @@ async function cargarLogoBase64() {
 document.addEventListener("DOMContentLoaded", async function() {
     mostrarFechaHoy();
     establecerFechaBaseCalculo();
+    establecerPeriodoReporteMensual();
     establecerLimitesFecha();
     await cargarLimitesJSON();
     await cargarDatosFijosJSON();
@@ -587,6 +588,7 @@ function asignarEventos() {
     const form = document.getElementById("formRegistro");
     const btnCancelar = document.getElementById("btnCancelar");
     const btnPDF = document.getElementById("btnGenerarPDF");
+    const btnPDFMensual = document.getElementById("btnGenerarPDFMensual");
     const btnActualizar = document.getElementById("btnActualizarDatos");
     const btnImportar = document.getElementById("btnImportar");
     const btnExportar = document.getElementById("btnExportar");
@@ -606,6 +608,12 @@ function asignarEventos() {
         generarPDF().catch(error => {
             console.error("No se pudo emitir el reporte semanal:", error);
             alert(`No se pudo emitir el reporte de presión arterial: ${error.message}`);
+        });
+    });
+    if (btnPDFMensual) btnPDFMensual.addEventListener("click", () => {
+        generarPDFMensual().catch(error => {
+            console.error("No se pudo emitir el reporte mensual:", error);
+            alert(`No se pudo emitir el reporte mensual: ${error.message}`);
         });
     });
     if (fechaBaseCalculo) fechaBaseCalculo.addEventListener("input", actualizarDashboard);
@@ -867,6 +875,14 @@ function fechaLocalISO(fecha = new Date()) {
 function establecerFechaBaseCalculo() {
     const campo = document.getElementById("fechaBaseCalculo");
     if (campo && !campo.value) campo.value = fechaLocalISO();
+}
+
+function establecerPeriodoReporteMensual() {
+    const hoy = new Date();
+    const mes = document.getElementById("reporteMes");
+    const anio = document.getElementById("reporteAnio");
+    if (mes) mes.value = String(hoy.getMonth() + 1);
+    if (anio) anio.value = String(hoy.getFullYear());
 }
 
 function desplazarFecha(fechaISO, dias) {
@@ -1165,8 +1181,13 @@ async function generarPDFMensual() {
         alert("Espera a que termine la sincronización con Firebase antes de emitir el reporte.");
         return;
     }
-    const mesSeleccionado = parseInt(document.getElementById("reporteMes").value);
-    const anioSeleccionado = parseInt(document.getElementById("reporteAnio").value);
+    const mesSeleccionado = Number(document.getElementById("reporteMes")?.value);
+    const anioSeleccionado = Number(document.getElementById("reporteAnio")?.value);
+    if (!Number.isInteger(mesSeleccionado) || mesSeleccionado < 1 || mesSeleccionado > 12 ||
+        !Number.isInteger(anioSeleccionado) || anioSeleccionado < 1900 || anioSeleccionado > 9999) {
+        alert("Selecciona un mes y un año válidos para emitir el reporte mensual.");
+        return;
+    }
    
 
    
@@ -1370,6 +1391,7 @@ async function generarPDFMensual() {
         y += 10;
     });
 
+    escribirPieDePagina(doc);
     doc.save(`reporte-${nombreMes}-${anioSeleccionado}.pdf`);
 
 
