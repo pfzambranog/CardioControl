@@ -185,14 +185,15 @@ body {
 }
 
 .controles-dashboard {
-    display: flex;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
     gap: 24px;
     margin-bottom: 24px;
 }
 
 .controles-dashboard .campo-grupo {
-    flex: 0 1 320px;
+    min-width: 0;
 }
 
 .controles-dashboard input {
@@ -480,11 +481,7 @@ th {
         grid-template-columns: 1fr;
     }
     .controles-dashboard {
-        align-items: stretch;
-        flex-direction: column;
+        grid-template-columns: 1fr;
         gap: 12px;
-    }
-    .controles-dashboard .campo-grupo {
-        flex-basis: auto;
     }
 }
