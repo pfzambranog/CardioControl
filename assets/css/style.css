@@ -184,6 +184,37 @@ body {
     margin-bottom: 16px;
 }
 
+.controles-dashboard {
+    display: flex;
+    align-items: flex-end;
+    gap: 24px;
+    margin-bottom: 24px;
+}
+
+.controles-dashboard .campo-grupo {
+    flex: 0 1 320px;
+}
+
+.controles-dashboard input {
+    width: 100%;
+    padding: 8px 10px;
+    background-color: #446789;
+    border: 1px solid #5d88b3;
+    color: #fff;
+    border-radius: 4px;
+    font-size: 15px;
+}
+
+.mensaje-dashboard {
+    margin: 0 0 24px;
+    padding: 14px 18px;
+    background-color: #2f5377;
+    border: 1px solid #5d88b3;
+    border-radius: 6px;
+    font-weight: 600;
+    text-align: center;
+}
+
 /* === FORMULARIO HORIZONTAL === */
 .formulario-lineal {
     display: flex;
@@ -447,5 +478,13 @@ th {
 @media(max-width: 600px) {
     .cuadro-estadisticas {
         grid-template-columns: 1fr;
+    }
+    .controles-dashboard {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .controles-dashboard .campo-grupo {
+        flex-basis: auto;
     }
 }

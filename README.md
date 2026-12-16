@@ -40,6 +40,16 @@ La aplicación solo muestra los datos después de autenticar una cuenta autoriza
 Los registros, eliminaciones y cambios de configuración se guardan en Firestore;
 los archivos JSON se usan únicamente para importar/exportar respaldos.
 
+## Dashboard y reportes
+
+- La fecha base del dashboard inicia en el día actual y se puede cambiar. Gráficos,
+  estadísticas y registros muestran los datos de los siete días que terminan en
+  la fecha seleccionada. Si ese periodo no tiene registros, el dashboard muestra
+  el aviso correspondiente y oculta sus secciones de resultados.
+- **Emitir reporte** genera un PDF con los gráficos, las estadísticas semanales y
+  los registros consultados. Conserva el encabezado del reporte e incluye la
+  numeración de páginas.
+
 ## Datos fijos y enfermedades previas
 
 - `assets/js/datos_fijos.json` contiene los valores iniciales del paciente y del
@@ -48,9 +58,7 @@ los archivos JSON se usan únicamente para importar/exportar respaldos.
 - `assets/js/enfermedades_previas.json` contiene la lista disponible para el
   selector. Las selecciones, tiempos de diagnóstico y otros diagnósticos se
   sincronizan en el documento `enfermedadesPrevias/principal` de Firestore.
-- El diálogo de enfermedades previas permite emitir un PDF con los datos del
-  paciente y los diagnósticos registrados. El reporte mensual repite esos datos
-  y los encabezados de tabla en cada página.
+- El acceso a enfermedades previas está oculto temporalmente en la interfaz.
 - El índice de masa corporal se calcula como peso (kg) dividido por estatura
   (metros) al cuadrado.
 
